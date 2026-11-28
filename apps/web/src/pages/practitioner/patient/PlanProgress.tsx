@@ -19,7 +19,7 @@ import { card, range } from './actionPlanCardStyle'
 
 const MARK: Record<Attempt, { sign: string; color: string; label: string }> = {
   done: { sign: '✓', color: 'var(--float-success)', label: 'done' },
-  hard: { sign: '◐', color: '#7c3aed', label: 'tried, too hard' },
+  hard: { sign: '◐', color: 'var(--float-accent-purple-text)', label: 'tried, too hard' },
   missed: { sign: '✗', color: 'var(--float-warning)', label: 'not done' },
   soon: { sign: '○', color: 'var(--float-text-hint)', label: 'coming up' },
 }
