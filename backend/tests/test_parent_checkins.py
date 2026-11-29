@@ -6,9 +6,10 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
+from app.services.action_plan_service import accommodations_this_week
 from app.models.experiment import AccommodationBehavior, AccommodationCheckin
 
-from tests.factories import grant_patient_to, make_org, make_patient, make_plan, make_practitioner
+from tests.factories import grant_patient_to, make_org, make_patient, make_plan, make_practitioner, put_on_action_plan
 from tests.test_role_boundary import _parent_of
 
 
@@ -25,7 +26,7 @@ async def _family(db):
     await grant_patient_to(db, child, clinician, owner=True)
     parent = await _parent_of(db, org, child)
     acc = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id,
-                                name="Lies down with them at bedtime", status="started")
+                                name="Lies down with them at bedtime")
     db.add(acc)
     await db.flush()
     return org, child, plan, clinician, parent, acc
@@ -139,3 +140,67 @@ async def test_logging_each_moment_is_gone(api, db):
     assert (await api.get("/parent/moments")).status_code in (404, 405)
     api.sign_in_as(clinician.user)
     assert (await api.get(f"/plans/{plan.id}/accommodations/moments")).status_code in (404, 405, 422)
+
+
+async def test_the_app_asks_only_about_accommodations_on_a_shared_plan_this_week(api, db):
+    """Peter, 2026-11-29: an accommodation is worked on by adding it to an action plan."""
+    _, child, _, clinician, parent, acc = await _family(db)
+    today = datetime.now(timezone.utc).date()
+
+    async def asked():
+        api.sign_in_as(parent)
+        r = await api.get("/parent/accommodations")
+        assert r.status_code == 200, r.text
+        [a] = r.json()
+        assert "status" not in a
+        return a["this_week"]
+
+    assert await asked() is False
+    draft = await put_on_action_plan(db, child, clinician, [acc], starts_on=today - timedelta(days=1),
+                                     ends_on=today + timedelta(days=6), published_at=None)
+    assert await asked() is False
+    draft.published_at = datetime.now(timezone.utc)
+    await db.flush()
+    assert await asked() is True
+    draft.ends_on = today - timedelta(days=today.weekday() + 1)  # ended the Sunday before
+    draft.session_date = draft.ends_on - timedelta(days=7)
+    await db.flush()
+    assert await asked() is False
+
+
+async def test_a_plan_for_another_child_is_not_counted(api, db):
+    *_, parent, _ = await _family(db)
+    _, child, _, clinician, _, acc = await _family(db)
+    today = datetime.now(timezone.utc).date()
+    await put_on_action_plan(db, child, clinician, [acc], starts_on=today, ends_on=today + timedelta(days=6),
+                             published_at=datetime.now(timezone.utc))
+    api.sign_in_as(parent)
+    [a] = (await api.get("/parent/accommodations")).json()
+    assert a["this_week"] is False
+
+
+async def test_parent_experiments_and_the_status_are_gone(api, db):
+    _, _, plan, clinician, parent, acc = await _family(db)
+    api.sign_in_as(parent)
+    assert (await api.get("/parent/experiments")).status_code in (404, 405)
+    api.sign_in_as(clinician.user)
+    base = f"/plans/{plan.id}/accommodations"
+    assert (await api.get(f"{base}/experiments")).status_code in (404, 405, 422)
+    r = await api.put(f"{base}/{acc.id}", json={"status": "started"})
+    assert r.status_code == 200 and "status" not in r.json()
+    await db.refresh(acc)
+    assert acc.status == "not_started"
+
+
+async def test_not_for_a_plan_that_ended_on_monday_or_an_old_treatment_plan(db):
+    _, child, plan, clinician, _, acc = await _family(db)
+    monday = datetime.fromisoformat(_monday()).date()
+    ended = await put_on_action_plan(db, child, clinician, [acc], starts_on=monday - timedelta(days=7),
+                                     ends_on=monday, published_at=datetime.now(timezone.utc))
+    assert await accommodations_this_week(db, child.id, monday + timedelta(days=2)) == set()
+    ended.ends_on = monday + timedelta(days=6)
+    await db.flush()
+    assert await accommodations_this_week(db, child.id, monday + timedelta(days=2)) == {acc.id}
+    plan.status = "completed"
+    await db.flush()
+    assert await accommodations_this_week(db, child.id, monday + timedelta(days=2)) == set()

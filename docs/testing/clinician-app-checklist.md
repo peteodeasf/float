@@ -171,16 +171,13 @@ monitoring log.
 - [ ] Add is greyed out without a name and a from-level.
 - [ ] Rename one, change its range, remove one (asks first).
 - [ ] Suggestions from the parent's form show as chips → tap to add. ✕ removes the suggestion for good.
-- [ ] Plan it → Working on it → Save → the row says so. (The parent should now see it on their home screen.)
+- [ ] Rows show a Fear Level range and no status. Action plan → Add an accommodation lists every one.
 - [ ] Child ratings → pick a range for each → Done → saved.
 - [ ] Save plan → leaves edit mode, and everything is still there after reload.
 
 ## 17. Progress tab
-**Needs:** at least one accommodation (section 16) to set up an experiment with the parent.
 - [ ] With no completed exposures → "No completed exposures yet…".
 - [ ] Week strip: ‹ › change week. Clicking a day shows what was planned or done.
-- [ ] Set one up with the parent → Save is greyed out until accommodation, day, time and fear are filled → Save → it appears under "The parent's experiments".
-- **Known:** the parent app has no screen for these experiments yet.
 
 # Area F — Sessions, recording, chat, education
 
@@ -276,7 +273,7 @@ P1 is also used in area C. The rest (P2–P7) come after the clinician areas.
 - [ ] What you add shows to the clinician as a suggestion, not on the plan.
 
 ## P5. Progress
-- [ ] An accommodation set to "Working on it" asks "did you hold the line?" → answer → "Your clinician will see it" → Change works.
+- [ ] An accommodation on this week's shared action plan asks "did you hold the line?" → answer → "Your clinician will see it" → Change works.
 - [ ] Child's progress only shows once the clinician turns sharing on.
 
 ## P6. Chat

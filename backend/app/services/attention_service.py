@@ -11,6 +11,7 @@ from datetime import datetime, time, timedelta, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.action_plan import ActionPlan, ActionPlanItem
 from app.models.experiment import AccommodationBehavior, AccommodationCheckin, Experiment
 from app.models.insight import KIND_ACCOMMODATION, SOURCE_PARENT, PatientInsight
 from app.models.monitoring import MonitoringEntry, MonitoringForm
@@ -99,21 +100,31 @@ async def attention_for(db: AsyncSession, patient: PatientProfile, now: datetime
         if entries < 3:
             problems.append(_reason("monitoring", PROBLEM, f"Monitoring form sent; {entries} of 3 entries back"))
 
-    # The parent did not answer the weekly check-in last week, for an accommodation they are working
-    # on ("Working on it", which was the weekly focus until 2026-09-13). There can be more than one;
-    # each is asked about. Only when a parent is linked and it was on the plan for all of last week:
-    # nothing records when it became Working on it, so when it was added is the nearest stand-in.
+    # The parent did not answer the weekly check-in last week, for an accommodation on the action
+    # plan. Only when a parent is linked and the plan was shared and running when last week began.
+    # docs/plans/accommodations-through-action-plan.md
     if plan is not None:
         this_monday = today_start.date() - timedelta(days=today_start.weekday())
         last_monday = this_monday - timedelta(days=7)
         last_monday_start = datetime.combine(last_monday, time.min, tzinfo=timezone.utc)
-        focuses = (await db.execute(
+        due = (await db.execute(
             select(AccommodationBehavior).where(
                 AccommodationBehavior.treatment_plan_id == plan.id,
-                AccommodationBehavior.status == "started",
+                AccommodationBehavior.id.in_(
+                    select(ActionPlanItem.accommodation_behavior_id)
+                    .join(ActionPlan, ActionPlan.id == ActionPlanItem.action_plan_id)
+                    .where(
+                        ActionPlan.patient_id == patient.id,
+                        ActionPlanItem.kind == "accommodation",
+                        ActionPlan.published_at < last_monday_start,
+                        ActionPlan.session_date <= last_monday,
+                        ActionPlan.ends_on > last_monday,
+                        # Added to the plan later in the week, the parent was not asked for all of it.
+                        ActionPlanItem.created_at < last_monday_start,
+                    )
+                ),
             ).order_by(AccommodationBehavior.display_order)
         )).scalars().all()
-        due = [f for f in focuses if f.created_at and f.created_at < last_monday_start]
         # Every parent answers for themselves. Peter, 2026-09-15: a parent who never answers should
         # be visible, so one parent answering no longer settles the week for the family.
         # docs/plans/two-parent-accounts.md
@@ -139,7 +150,7 @@ async def attention_for(db: AsyncSession, patient: PatientProfile, now: datetime
                 who = "the parent" if len(parents) == 1 else email
                 text = f"No weekly check-in from {who} last week"
                 # With one accommodation there is nothing to name; with more, say which were missed.
-                if len(focuses) > 1:
+                if len(due) > 1:
                     text += " on " + ", ".join(f"“{name}”" for name in missed)
                 problems.append(_reason("checkin_missed", PROBLEM, text))
 

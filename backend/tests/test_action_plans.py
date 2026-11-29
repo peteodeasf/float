@@ -25,7 +25,7 @@ async def _family(db):
     situation = await make_situation(db, plan, name="Lunch")
     rung = await make_rung(db, situation=situation, name="Eat lunch in the cafeteria", dt=5, behavior_type="scenario")
     acc = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id,
-                                name="Checks homework every night", status="started")
+                                name="Checks homework every night")
     tool = Tool(name="The worry hill", summary="A short video", is_published=True)
     # Set up in session with High confidence, so it can go on a plan.
     ready = Experiment(patient_id=child.id, organization_id=org.id, avoidance_behavior_id=rung.id,

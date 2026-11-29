@@ -36,13 +36,13 @@ export default function ParentProgressPage() {
     queryFn: getChildProgress,
   })
 
-  // The weekly check-in on what the parent is working on ("started"). Once a week, one question
+  // The weekly check-in on the accommodations on the action plan this week. Once a week, one question
   // each, instead of logging every moment. docs/plans/weekly-checkin.md
   const qc = useQueryClient()
   const thisWeek = weekStartOf(new Date())
   const [changing, setChanging] = useState<string | null>(null)
   const { data: accommodations = [] } = useQuery({ queryKey: ['parent-accommodations'], queryFn: getParentAccommodations })
-  const focuses = accommodations.filter(a => a.status === 'started')
+  const focuses = accommodations.filter(a => a.this_week)
   const { data: checkins = [] } = useQuery({ queryKey: ['parent-checkins'], queryFn: getMyCheckins })
   const checkinMut = useMutation({
     mutationFn: ({ accommodationId, answer }: { accommodationId: string; answer: CheckinAnswer }) =>

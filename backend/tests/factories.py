@@ -164,3 +164,23 @@ async def make_practice_manager(db, org) -> User:
     db.add(PracticeManagerProfile(user_id=user.id, organization_id=org.id, name="Morgan Office"))
     await db.flush()
     return user
+
+
+async def put_on_action_plan(db, patient, clinician, accommodations, *, starts_on, ends_on, published_at):
+    """Accommodations on one action plan. published_at=None is a draft the family never sees."""
+    from sqlalchemy import select
+
+    from datetime import datetime, timezone
+
+    from app.models.action_plan import ActionPlan, ActionPlanItem
+    number = len((await db.execute(select(ActionPlan.id).where(ActionPlan.patient_id == patient.id))).all()) + 1
+    plan = ActionPlan(patient_id=patient.id, organization_id=patient.organization_id,
+                      practitioner_id=clinician.id, session_number=number,
+                      session_date=starts_on, ends_on=ends_on, published_at=published_at)
+    db.add(plan)
+    await db.flush()
+    db.add_all([ActionPlanItem(action_plan_id=plan.id, kind="accommodation", accommodation_behavior_id=a.id,
+                                   created_at=published_at or datetime.now(timezone.utc))
+                for a in accommodations])
+    await db.flush()
+    return plan

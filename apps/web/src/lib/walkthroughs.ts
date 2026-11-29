@@ -85,7 +85,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
 
   accommodations: {
     title: 'How accommodations work',
-    for: "What the parents do to ease the child's anxiety, under each situation, easiest to stop first. Each has a Fear Level for how hard it would be for the child if the parent stopped. You also set where the parent is with stopping each one.",
+    for: "What the parents do to ease the child's anxiety, under each situation, easiest to stop first. Each has a Fear Level for how hard it would be for the child if the parent stopped.",
     before: 'A treatment plan, made on the Ladder tab. The situations on the ladder appear here.',
     steps: [
       { title: 'Open the builder', body: 'Build plan shows each situation as a card, where you add, edit or remove accommodations.', show: 'build-plan' },
@@ -93,12 +93,11 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
       { title: 'Add from monitoring', body: 'Under "From monitoring — tap to add", tap a suggestion to add it. Some show the parent\'s own estimate.', show: 'from-monitoring' },
       { title: 'Rate with the child', body: 'Child ratings opens a full-screen sheet. Ask the child how hard it would be if the parent stopped each one, and type what they say.', show: 'child-ratings' },
       { title: 'Save', body: 'Save plan closes the builder.', show: 'save-plan' },
-      { title: 'Set the status', body: 'Plan it lets you choose Not started, Working on it or Stopped.', show: 'plan-it' },
     ],
     seesLabel: 'What the parent sees',
-    sees: 'Each accommodation marked Working on it gets a weekly check-in: "This week, did you hold the line?", with Every time, Mostly and I gave in. On the parent\'s home screen, accommodations show under the child\'s upcoming exposures, and the parent can write "How did it go?" notes. The latest note shows on your list as "Parent: …".',
+    sees: 'Each accommodation on a shared action plan gets a weekly check-in: "This week, did you hold the line?", with Every time, Mostly and I gave in. On the parent\'s home screen, accommodations show under the child\'s upcoming exposures, and the parent can write "How did it go?" notes. The latest note shows on your list as "Parent: …".',
     know: [
-      'Only you set the status. The parent cannot change it.',
+      'To have the parent work on one, add it to the action plan.',
       "The child never sees the parent's estimate. You see it as ≈ next to the Fear Level.",
       "A Fear Level you type in Build plan counts as your guess. One entered on the Child ratings sheet counts as the child's rating.",
     ],

@@ -125,8 +125,8 @@ class AccommodationBehavior(Base):
     child_rated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # No longer set: sending ratings to the child's app was removed (Peter, 2026-09-13).
     child_rating_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Where the parent has got to with stopping it: not_started, started or stopped. The clinician
-    # sets it; making it the weekly focus marks it started. docs/plans/accommodation-states.md
+    # No longer read or set. Peter, 2026-11-29: an accommodation is worked on by adding it to an
+    # action plan. docs/plans/accommodations-through-action-plan.md
     status: Mapped[str] = mapped_column(
         String, nullable=False, default="not_started", server_default="not_started"
     )
@@ -222,7 +222,8 @@ class AccommodationCheckin(Base):
 
 
 class ParentExperiment(Base):
-    """One planned attempt by a parent at not doing an accommodation: the parent's version of the
+    """No longer used (Peter, 2026-11-29); only the table is kept.
+    One planned attempt by a parent at not doing an accommodation: the parent's version of the
     child's exposure. Before, what they will do instead and what they predict; after, how it went.
 
     Belongs to the child's plan and is shared by every parent linked to the child. The child sees

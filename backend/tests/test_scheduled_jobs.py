@@ -7,10 +7,11 @@ where they live, and at most one a day. Plan: docs/plans/scheduled-jobs.md
 from datetime import date, datetime, timezone
 
 from app.models.experiment import AccommodationBehavior, AccommodationCheckin, Experiment
+from app.models.patient import PatientProfile
 from app.services import email_service
 from app.services.reminder_jobs import off_token, run_due
 
-from tests.factories import make_org, make_patient, make_plan, make_practitioner
+from tests.factories import make_org, make_patient, make_plan, make_practitioner, put_on_action_plan
 from tests.test_role_boundary import _parent_of
 
 UTC = timezone.utc
@@ -119,6 +120,11 @@ async def test_who_gets_no_reminder(db):
     assert out.sent == []
 
 
+async def _on_plan(db, org, child, acc, start=7, end=14, shared=True):
+    await put_on_action_plan(db, child, await make_practitioner(db, org), [acc], starts_on=date(2026, 9, start),
+                             ends_on=date(2026, 9, end), published_at=at(start, 12) if shared else None)
+
+
 # ── The parent ────────────────────────────────────────────────────────────────
 
 async def _parent_with_focus(db):
@@ -126,9 +132,10 @@ async def _parent_with_focus(db):
     parent = await _parent_of(db, org, child)
     parent.timezone = NEW_YORK
     focus = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id,
-                                  name="Lies down with them until asleep", status="started")
+                                  name="Lies down with them until asleep")
     db.add(focus)
     await db.flush()
+    await _on_plan(db, org, child, focus)
     return org, plan, parent, focus
 
 
@@ -141,6 +148,21 @@ async def test_the_parent_is_reminded_on_sunday_evening(db):
     await run_due(db, at(13, 22, 10), sunday_evening)    # Sunday 6:10pm
     assert saturday.sent == [] and sunday_afternoon.sent == []
     assert sunday_evening.sent == [(parent.id, "parent_checkin")]
+
+
+async def test_only_for_a_shared_plan_running_this_week(db):
+    """A draft, a plan that ended last week and one that starts next week ask the parent nothing."""
+    for start, end, shared in ((7, 14, False), (1, 6, True), (14, 21, True)):
+        org, child, plan = await _child(db)
+        parent = await _parent_of(db, org, child)
+        parent.timezone = NEW_YORK
+        acc = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id, name="Texts the teacher")
+        db.add(acc)
+        await db.flush()
+        await _on_plan(db, org, child, acc, start, end, shared)
+    out = Outbox()
+    await run_due(db, at(13, 22, 10), out)
+    assert out.sent == []
 
 
 async def test_not_if_they_already_answered_this_week(db):
@@ -157,9 +179,11 @@ async def test_not_if_they_already_answered_this_week(db):
 
 async def _second_focus(db, org, plan):
     other = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id,
-                                  name="Answers for them at the doctor's", status="started")
+                                  name="Answers for them at the doctor's")
     db.add(other)
     await db.flush()
+    child = await db.get(PatientProfile, plan.patient_id)
+    await _on_plan(db, org, child, other)
     return other
 
 
@@ -260,8 +284,11 @@ async def _sharing_parent(db, sharing=True, with_focus=False):
     if sharing:
         child.progress_shared_with_parent_at = at(1, 12)
     if with_focus:
-        db.add(AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id,
-                                     name="Lies down with them until asleep", status="started"))
+        focus = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id,
+                                      name="Lies down with them until asleep")
+        db.add(focus)
+        await db.flush()
+        await _on_plan(db, org, child, focus)
     await db.flush()
     return org, child, plan, parent
 

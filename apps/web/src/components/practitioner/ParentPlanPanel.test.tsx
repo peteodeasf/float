@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const api = vi.hoisted(() => ({ updateAccommodation: vi.fn(), createAccommodation: vi.fn() }))
@@ -11,8 +11,8 @@ vi.mock('../../api/accommodations', async importOriginal => ({
 
 import ParentPlanPanel from './ParentPlanPanel'
 
-const acc = (id: string, name: string, status: string, lo: number | null) => ({
-  id, name, status, treatment_plan_id: 'plan1', trigger_situation_id: 's1',
+const acc = (id: string, name: string, lo: number | null) => ({
+  id, name, treatment_plan_id: 'plan1', trigger_situation_id: 's1',
   parent_user_id: null, description: null, distress_min: lo, distress_max: lo, display_order: 0,
   accommodator: 'parent', created_at: '2026-09-01T00:00:00Z',
 })
@@ -20,9 +20,9 @@ const acc = (id: string, name: string, status: string, lo: number | null) => ({
 function open() {
   const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
   qc.setQueryData(['accommodations', 'plan1'], [
-    acc('a1', 'Lies down with them at bedtime', 'started', 7),
-    acc('a2', "Answers for them at the doctor's", 'stopped', 3),
-    acc('a3', 'Texts them every hour at a sleepover', 'not_started', null),
+    acc('a1', 'Lies down with them at bedtime', 7),
+    acc('a2', "Answers for them at the doctor's", 3),
+    acc('a3', 'Texts them every hour at a sleepover', null),
   ])
   qc.setQueryData(['insights', 'pt1', 'accommodation'], [
     { id: 'i1', kind: 'accommodation', name: 'Leaves the hall light on', evidence_count: 0, sources: ['parent'], added: false, named_by_parent: true, situation_id: 's1' },
@@ -46,21 +46,14 @@ describe('the parent plan', () => {
   it('shows the plan easiest first, with nothing to add until Build plan', () => {
     open()
     expect(rowNames()).toEqual(["Answers for them at the doctor's", 'Lies down with them at bedtime', 'Texts them every hour at a sleepover'])
-    expect(screen.getByText('Working on it')).toBeInTheDocument()
+    // Worked on through the action plan: no status and no Plan it here (Peter, 2026-11-29).
+    expect(screen.queryByText(/Not started|Working on it|Stopped/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Plan it' })).not.toBeInTheDocument()
     expect(screen.getByText('School mornings')).toBeInTheDocument()
     expect(screen.queryByPlaceholderText('e.g. lies down with them at bedtime')).not.toBeInTheDocument()
     expect(screen.queryByText('From monitoring — tap to add')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ask the parent' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
-  })
-
-  it('Plan it sets where the parent is with it, Working on it included', async () => {
-    open()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Plan it' })[2])
-    const group = screen.getByRole('radiogroup', { name: 'Where the parent is with “Texts them every hour at a sleepover”' })
-    fireEvent.click(within(group).getByLabelText(/Working on it/))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(api.updateAccommodation).toHaveBeenCalledWith('plan1', 'a3', { status: 'started' }))
   })
 
   it('Build plan opens the editor: inline add, suggestions, child ratings — no conversation', () => {

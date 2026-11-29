@@ -93,30 +93,20 @@ export default function SessionPreview() {
     qc.setQueryData(['situation-da', 't2'], { id: 'a2', arrow_steps: [], feared_outcome: 'People will think I’m weird', is_approved: true })
     qc.setQueryData(['situation-da', 't3'], null)
     // Parent Accommodations panel fixtures
-    const acc = (id: string, name: string, status: string, focus: boolean, lo: number | null, order: number) => ({
-      id, name, status: focus ? 'started' : status, treatment_plan_id: 'p1', trigger_situation_id: 't3',
+    const acc = (id: string, name: string, lo: number | null, order: number) => ({
+      id, name, treatment_plan_id: 'p1', trigger_situation_id: 't3',
       parent_user_id: null, description: null, distress_min: lo, distress_max: lo, display_order: order,
       accommodator: 'parent', created_at: '2026-09-01T00:00:00Z',
     })
     qc.setQueryData(['accommodations', 'p1'], [
-      acc('c1', 'Answers for them at the doctor’s', 'stopped', false, 3, 0),
-      acc('c2', 'Lies down with them at bedtime', 'started', true, 6, 1),
-      acc('c3', 'Texts them every hour at a sleepover', 'not_started', false, 8, 2),
+      acc('c1', 'Answers for them at the doctor’s', 3, 0),
+      acc('c2', 'Lies down with them at bedtime', 6, 1),
+      acc('c3', 'Texts them every hour at a sleepover', 8, 2),
     ])
     qc.setQueryData(['accommodation-checkins', 'p1'], [
       { id: 'k1', accommodation_id: 'c2', accommodation_name: 'Lies down with them at bedtime', parent_email: 'dana@example.com', week_start: '2026-09-07', answer: 'mostly', updated_at: null },
       { id: 'k2', accommodation_id: 'c2', accommodation_name: 'Lies down with them at bedtime', parent_email: 'dana@example.com', week_start: '2026-08-31', answer: 'gave_in', updated_at: null },
       { id: 'k3', accommodation_id: 'c1', accommodation_name: 'Answers for them at the doctor’s', parent_email: 'dana@example.com', week_start: '2026-08-24', answer: 'every_time', updated_at: null },
-    ])
-    qc.setQueryData(['parent-experiments', 'p1'], [
-      { id: 'x1', accommodation_id: 'c2', accommodation_name: 'Lies down with them at bedtime', status: 'planned', set_up_in_session: true,
-        scheduled_date: '2026-09-15T23:00:00Z', scheduled_time_bucket: 'evening', instead: 'Say goodnight and leave', prediction: 'She’ll cry for an hour',
-        belief_before: 80, expected_fear: 8, readiness: 'medium', did_it: null, what_happened: null, actual_fear: null, prediction_happened: null,
-        belief_after: null, what_learned: null, too_hard_reason: null, recorded_at: null, created_at: null },
-      { id: 'x2', accommodation_id: 'c2', accommodation_name: 'Lies down with them at bedtime', status: 'recorded', set_up_in_session: false,
-        scheduled_date: '2026-09-09T23:00:00Z', scheduled_time_bucket: 'evening', instead: 'Say goodnight and leave', prediction: 'She’ll cry for an hour',
-        belief_before: 80, expected_fear: 8, readiness: 'medium', did_it: 'yes', what_happened: 'Ten minutes, then asleep', actual_fear: 5, prediction_happened: 'no',
-        belief_after: 30, what_learned: 'She settles faster than I think', too_hard_reason: null, recorded_at: '2026-09-10T08:00:00Z', created_at: null },
     ])
     qc.setQueryData(['insights', 'pt1', 'accommodation'], [
       { id: 'n1', kind: 'accommodation', name: 'Sits outside the door until they fall asleep', evidence_count: 0, sources: ['parent'], added: false, parent_name: 'Sleepovers at a friend’s house', parent_estimate_min: 6, parent_estimate_max: 8, still_does: true, named_by_parent: true },
