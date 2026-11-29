@@ -56,7 +56,7 @@ Checks: sections 11–14.
 Checks: sections 15–17, and P3–P5.
 
 1. Set up the easiest rung for a day this week, and mark it "do this next".
-2. Accommodations → Build plan. Add two accommodations. Add one from the parent's suggestions if
+2. Accommodations → Build plan. Open a situation. Add two accommodations. Add one from the parent's suggestions if
    any. Add one to the action plan and share it.
 3. Turn on "Parents can see the child's progress" (Parent access panel).
 4. As the parent (private window, invite email): set a password, look at Home, write "How did it

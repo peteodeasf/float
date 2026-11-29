@@ -167,7 +167,7 @@ monitoring log.
 ## 16. Accommodations (Plan → Accommodations)
 **Needs:** situations on the ladder. Parent suggestions appear only if the parent used their form or app.
 - [ ] Without a plan → says to create the plan on the Ladder tab first.
-- [ ] Build plan → add an accommodation with a name and Fear Level from (to is optional) → it appears.
+- [ ] Edit plan (Build plan while empty) → open a situation → add an accommodation with a name and Fear Level from (to is optional) → it appears.
 - [ ] Add is greyed out without a name and a from-level.
 - [ ] Rename one, change its range, remove one (asks first).
 - [ ] Suggestions from the parent's form show as chips → tap to add. ✕ removes the suggestion for good.

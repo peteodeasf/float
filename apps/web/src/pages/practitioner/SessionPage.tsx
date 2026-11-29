@@ -55,7 +55,7 @@ import {
   type TriggerSituation,
 } from '../../api/treatment'
 import {
-  dtOf, screenSurface, card, primaryBtn, bigQ, quietLink, Chrome,
+  dtOf, screenSurface, card, primaryBtn, bigQ, quietLink, Chrome, panelFooter,
 } from './sessionKit'
 import { Button, Modal } from '../../components/ui/primitives'
 import { errorMessage } from '../../components/ui/form'
@@ -187,9 +187,6 @@ const sectionLabel: React.CSSProperties = {
  * A panel's Done is where the button that opened it was. Add behavior and Add rung sit on the
  * right inside a situation; Add situation sits on the left under the list, a level up.
  */
-const panelFooter: React.CSSProperties = {
-  display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, flexWrap: 'wrap',
-}
 const textBox: React.CSSProperties = {
   flex: 1, minWidth: 0, border: '1px solid #cfe0db', borderRadius: 'var(--float-radius-control)',
   padding: '7px 11px', fontSize: 13, background: 'var(--float-surface)',
