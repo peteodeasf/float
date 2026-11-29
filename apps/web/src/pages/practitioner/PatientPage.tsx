@@ -696,6 +696,18 @@ export default function PatientPage() {
     }
     seenChangedAt.current = summaryChangedAt
   }, [summaryStatus === undefined, summaryChangedAt])
+  // The observations reload on their own signal, not the summary's: the summary is not written
+  // until there are 3, and is written some time after the observation is saved.
+  const observationsVersion = summaryStatus?.observations_version ?? null
+  const seenObservations = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (summaryStatus === undefined) return
+    if (seenObservations.current !== undefined && seenObservations.current !== observationsVersion) {
+      queryClient.invalidateQueries({ queryKey: ['monitoring-form', patientId] })
+      queryClient.invalidateQueries({ queryKey: ['monitoring-report', patientId] })
+    }
+    seenObservations.current = observationsVersion
+  }, [summaryStatus === undefined, observationsVersion])
 
 
   const daysSinceSent = monitoringForm?.sent_at

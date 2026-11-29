@@ -230,7 +230,24 @@ async def test_the_status_route_says_when_it_is_idle(api, db, monkeypatch):
 
     r = await api.get(f"/patients/{patient.id}/case-summary/status")
 
-    assert r.status_code == 200 and r.json() == {"updating": False, "changed_at": None}
+    assert r.status_code == 200 and r.json() == {
+        "updating": False, "changed_at": None, "observations_version": None,
+    }
+
+
+async def test_the_status_route_says_when_the_first_observations_arrive(api, db, monkeypatch):
+    # The Monitoring tab reloads when this moves. The summary is no help: it has not run yet.
+    _, patient, clinician, form, _ = await _setup(db, monkeypatch)
+    api.sign_in_as(clinician.user)
+    url, seen = f"/patients/{patient.id}/case-summary/status", []
+    for _ in range(3):
+        status = (await api.get(url)).json()
+        assert status["changed_at"] is None
+        seen.append(status["observations_version"])
+        if len(seen) < 3:
+            await _entry(api, form)
+
+    assert seen[0] is None and len(set(seen)) == 3
 
 
 async def test_the_status_route_says_when_the_summary_last_changed(api, db, monkeypatch):
