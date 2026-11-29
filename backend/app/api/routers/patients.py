@@ -1362,12 +1362,26 @@ async def case_summary_status(
 
     The page reloads the summary whenever `changed_at` moves. Watching "updating" alone missed an
     update that started and finished between two checks. docs/solutions/background-ai-work-and-the-page.md
+
+    It reloads the observations whenever `observations_version` moves: the summary does not change
+    for the first two, and changes late for the rest. It is answered here, on a check the page
+    already makes, because every request about a patient adds a row to the access log.
     """
     from app.services import case_summary_service as cs
     _, practitioner = context
+    count, latest = (await db.execute(
+        select(func.count(MonitoringEntry.id), func.max(MonitoringEntry.created_at))
+        .join(MonitoringForm, MonitoringForm.id == MonitoringEntry.monitoring_form_id)
+        .where(
+            MonitoringForm.patient_id == patient_id,
+            MonitoringForm.organization_id == practitioner.organization_id,
+        )
+    )).one()
     return {
         "updating": cs.is_updating(patient_id),
         "changed_at": await cs.changed_at(db, patient_id, practitioner.organization_id),
+        # Both: deleting a recording and making another can leave the count the same.
+        "observations_version": f"{count}:{latest.isoformat()}" if latest else None,
     }
 
 

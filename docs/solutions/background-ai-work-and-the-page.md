@@ -36,3 +36,10 @@ one-at-a-time rule would only see their own process. A request whose run never s
 **Tests.** The test `api` fixture makes background tasks use the test session
 (`get_session_factory` override), and the in-memory transport waits for them. So a test can save an
 entry and check the summary on the next line. See `backend/tests/test_case_summary_auto_refresh.py`.
+
+5. **The summary is the wrong signal for anything else.** The Monitoring tab reloaded its
+   observations only when `changed_at` moved. The summary is not written until there are 3
+   observations, and is written late after that, so new ones needed a page refresh (Peter,
+   2026-11-29). Fix: the same status answer also carries `observations_version`, and the
+   observations reload when it moves. Polling the observations directly was rejected: every request
+   about a patient writes a row to the access log.
