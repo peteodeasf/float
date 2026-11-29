@@ -228,6 +228,24 @@ async def current_for_family(db: AsyncSession, patient_id: uuid.UUID) -> ActionP
     )).scalar_one_or_none()
 
 
+async def accommodations_this_week(db: AsyncSession, patient_id: uuid.UUID, today: date) -> set[uuid.UUID]:
+    """The accommodations the parent is asked about this week: on a shared plan that has started by
+    today and runs past this week's Monday (sharing a new plan on Monday ends the old one that day),
+    and on the open treatment plan. `today` is the date where the parent lives.
+    docs/plans/accommodations-through-action-plan.md"""
+    monday = today - timedelta(days=today.weekday())
+    return set((await db.execute(
+        select(ActionPlanItem.accommodation_behavior_id)
+        .join(ActionPlan, ActionPlan.id == ActionPlanItem.action_plan_id)
+        .join(AccommodationBehavior, AccommodationBehavior.id == ActionPlanItem.accommodation_behavior_id)
+        .join(TreatmentPlan, TreatmentPlan.id == AccommodationBehavior.treatment_plan_id)
+        .where(ActionPlan.patient_id == patient_id, ActionPlan.published_at.is_not(None),
+               ActionPlan.session_date <= today, ActionPlan.ends_on > monday,
+               TreatmentPlan.status.in_(["setup", "active"]),
+               ActionPlanItem.kind == "accommodation")
+    )).scalars().all())
+
+
 # ── Saving a plan whole ──────────────────────────────────────────────────────
 
 async def _check_item(db: AsyncSession, patient_id: uuid.UUID, kind: str, data: dict, *, new: bool,

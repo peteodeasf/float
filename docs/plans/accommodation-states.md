@@ -1,5 +1,7 @@
 # Where each accommodation has got to
 
+> **Superseded 2026-11-29** by [`accommodations-through-action-plan.md`](accommodations-through-action-plan.md): the status was removed from the app.
+
 From the backlog (Peter, 2026-08-31): an accommodation needs a state the clinician can see and
 change. Three states: **not started, started, stopped.** Built 2026-09-10.
 

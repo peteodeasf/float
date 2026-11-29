@@ -57,12 +57,12 @@ Checks: sections 15–17, and P3–P5.
 
 1. Set up the easiest rung for a day this week, and mark it "do this next".
 2. Accommodations → Build plan. Add two accommodations. Add one from the parent's suggestions if
-   any. Mark one "Working on it".
+   any. Add one to the action plan and share it.
 3. Turn on "Parents can see the child's progress" (Parent access panel).
 4. As the parent (private window, invite email): set a password, look at Home, write "How did it
    go?" on the accommodation, and answer the weekly check-in on Progress.
 5. Back as the clinician: do the parent's notes show?
-6. Progress tab → set up an experiment with the parent.
+6. Progress tab → the weekly check-in answer shows.
 
 ## Journey 5 — Sessions and messages (20 min, needs a phone)
 Checks: sections 18–20, P6.

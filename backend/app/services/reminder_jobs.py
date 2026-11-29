@@ -20,13 +20,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models.experiment import AccommodationBehavior, AccommodationCheckin, Experiment
+from app.models.experiment import AccommodationCheckin, Experiment
 from app.models.monitoring import MonitoringEntry, MonitoringForm
 from app.models.patient import ParentPatientLink, PatientProfile, PractitionerProfile
 from app.models.reminder import ReminderSent
 from app.models.treatment import TreatmentPlan
 from app.models.user import User
 from app.services import email_service
+from app.services.action_plan_service import accommodations_this_week
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +106,7 @@ def user_from_off_token(token: str) -> uuid.UUID | None:
 
 # ── Time where they live ─────────────────────────────────────────────────────
 
-def _local(now_utc: datetime, tz_name: str | None) -> datetime | None:
+def local_time(now_utc: datetime, tz_name: str | None) -> datetime | None:
     try:
         return now_utc.astimezone(ZoneInfo(tz_name)) if tz_name else None
     except Exception:
@@ -191,7 +192,7 @@ async def child_exposure_reminders(db: AsyncSession, now_utc: datetime, send: Se
 
     sent = 0
     for user, exps in by_user.values():
-        local = _local(now_utc, user.timezone)
+        local = local_time(now_utc, user.timezone)
         if local is None or not _waking(local):
             continue
         today = [e for e in exps if e.scheduled_date.astimezone(local.tzinfo).date() == local.date()]
@@ -204,23 +205,21 @@ async def child_exposure_reminders(db: AsyncSession, now_utc: datetime, send: Se
     return sent
 
 
-async def _checkin_pending(db: AsyncSession, parent_id: uuid.UUID, plan_ids: set, week_start: date) -> bool:
-    """An accommodation the parent is working on, on one of these plans, not answered this week."""
-    focus_ids = (await db.execute(
-        select(AccommodationBehavior.id).where(
-            AccommodationBehavior.treatment_plan_id.in_(plan_ids),
-            AccommodationBehavior.status == "started",
-        )
-    )).scalars().all()
-    for focus_id in focus_ids:
-        answered = (await db.execute(
-            select(AccommodationCheckin.id).where(
+async def _checkin_pending(db: AsyncSession, parent_id: uuid.UUID, patient_ids: set, today: date) -> bool:
+    """An accommodation on one of these children's action plans this week, not answered yet."""
+    week_start = today - timedelta(days=today.weekday())  # Monday, as the parent app has it
+    for patient_id in patient_ids:
+        asked = await accommodations_this_week(db, patient_id, today)
+        if not asked:
+            continue
+        answered = set((await db.execute(
+            select(AccommodationCheckin.accommodation_id).where(
                 AccommodationCheckin.parent_user_id == parent_id,
-                AccommodationCheckin.accommodation_id == focus_id,
+                AccommodationCheckin.accommodation_id.in_(asked),
                 AccommodationCheckin.week_start == week_start,
-            ).limit(1)
-        )).first()
-        if answered is None:
+            )
+        )).scalars().all())
+        if asked - answered:
             return True
     return False
 
@@ -233,7 +232,7 @@ async def parent_exposure_reminders(db: AsyncSession, now_utc: datetime, send: S
     On a Sunday the weekly check-in, if still to answer, gets the day's one reminder instead.
     """
     rows = (await db.execute(
-        select(Experiment, User, TreatmentPlan.id)
+        select(Experiment, User, PatientProfile.id)
         .join(PatientProfile, PatientProfile.id == Experiment.patient_id)
         .join(ParentPatientLink, ParentPatientLink.patient_id == PatientProfile.id)
         .join(User, User.id == ParentPatientLink.parent_user_id)
@@ -252,20 +251,19 @@ async def parent_exposure_reminders(db: AsyncSession, now_utc: datetime, send: S
         )
     )).all()
     by_parent: dict[uuid.UUID, tuple[User, list[Experiment], set]] = {}
-    for exp, user, plan_id in rows:
+    for exp, user, patient_id in rows:
         entry = by_parent.setdefault(user.id, (user, [], set()))
         entry[1].append(exp)
-        entry[2].add(plan_id)
+        entry[2].add(patient_id)
 
     sent = 0
-    for user, exps, plan_ids in by_parent.values():
-        local = _local(now_utc, user.timezone)
+    for user, exps, patient_ids in by_parent.values():
+        local = local_time(now_utc, user.timezone)
         if local is None or not _waking(local):
             continue
         if not any(e.scheduled_date.astimezone(local.tzinfo).date() == local.date() for e in exps):
             continue
-        week_start = local.date() - timedelta(days=local.weekday())
-        if local.weekday() == 6 and await _checkin_pending(db, user.id, plan_ids, week_start):
+        if local.weekday() == 6 and await _checkin_pending(db, user.id, patient_ids, local.date()):
             continue
         if await _remind(db, user, KIND_PARENT_EXPOSURE, local.date().isoformat(), local.date(), send):
             sent += 1
@@ -273,16 +271,14 @@ async def parent_exposure_reminders(db: AsyncSession, now_utc: datetime, send: S
 
 
 async def parent_checkin_reminders(db: AsyncSession, now_utc: datetime, send: Send) -> int:
-    """Sunday evening, where they live: a parent working on an accommodation who has not answered
-    for this week."""
+    """Sunday evening, where they live: a parent with an accommodation on the action plan this week
+    who has not answered for it."""
     rows = (await db.execute(
-        select(User, AccommodationBehavior)
+        select(User, PatientProfile.id)
         .join(ParentPatientLink, ParentPatientLink.parent_user_id == User.id)
         .join(PatientProfile, PatientProfile.id == ParentPatientLink.patient_id)
         .join(TreatmentPlan, TreatmentPlan.patient_id == PatientProfile.id)
-        .join(AccommodationBehavior, AccommodationBehavior.treatment_plan_id == TreatmentPlan.id)
         .where(
-            AccommodationBehavior.status == "started",
             PatientProfile.closed_at.is_(None),
             TreatmentPlan.status.in_(["setup", "active"]),
             User.timezone.is_not(None),
@@ -290,20 +286,13 @@ async def parent_checkin_reminders(db: AsyncSession, now_utc: datetime, send: Se
         )
     )).all()
     sent = 0
-    for user, focus in rows:
-        local = _local(now_utc, user.timezone)
+    for user, patient_id in rows:
+        local = local_time(now_utc, user.timezone)
         if local is None or local.weekday() != 6 or local.hour < CHECKIN_FROM_HOUR or not _waking(local):
             continue
-        week_start = local.date() - timedelta(days=local.weekday())  # Monday, as the parent app has it
-        answered = (await db.execute(
-            select(AccommodationCheckin.id).where(
-                AccommodationCheckin.parent_user_id == user.id,
-                AccommodationCheckin.accommodation_id == focus.id,
-                AccommodationCheckin.week_start == week_start,
-            ).limit(1)
-        )).first()
-        if answered is not None:
+        if not await _checkin_pending(db, user.id, {patient_id}, local.date()):
             continue
+        week_start = local.date() - timedelta(days=local.weekday())
         if await _remind(db, user, KIND_PARENT_CHECKIN, week_start.isoformat(), local.date(), send):
             sent += 1
     return sent
@@ -341,7 +330,7 @@ async def monitoring_evening_reminders(db: AsyncSession, now_utc: datetime, send
     )).all()
     sent = 0
     for form, patient in rows:
-        local = _local(now_utc, form.parent_timezone or await _clinician_timezone(db, patient))
+        local = local_time(now_utc, form.parent_timezone or await _clinician_timezone(db, patient))
         if local is None or local.hour < MONITORING_FROM_HOUR or not _waking(local):
             continue
         today = local.date()

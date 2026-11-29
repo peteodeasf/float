@@ -53,7 +53,7 @@ running (it ends the day before). A closed plan moves to "Earlier action plans" 
 **The edit view** (+ New action plan, or Edit): From / to dates, then
 - **{Child}'s work** — *What to work on this week*: exposures; *Tools and strategies*: picked from the
   Library (with an example where the page has them) or written in; any line can be reworded.
-- **Parent work** — *What to work on this week*: accommodations marked Working on it; *Strategies for
+- **Parent work** — *What to work on this week*: any accommodation on the list (2026-11-29); *Strategies for
   the parent*; *How to help*.
 - **Rewards.**
 - **Save** sends the whole plan and the family sees it straight away. **Cancel** drops the changes.

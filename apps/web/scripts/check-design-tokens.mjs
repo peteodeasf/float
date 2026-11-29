@@ -36,7 +36,7 @@ const ALLOW = new Set([
   'SessionPage.tsx', 'ArrowPage.tsx', 'ToolsPage.tsx', 'FlatLadder.tsx', 'SessionSetupSheet.tsx',
   'BehaviorPanel.tsx', 'ParentPlanPanel.tsx', 'RecordExposureSheet.tsx',
   'RecordSessionPage.tsx', 'JustSayIt.tsx',
-  'ChildRatingSheet.tsx', 'ParentConversationSheet.tsx', 'ParentExperimentSheet.tsx',
+  'ChildRatingSheet.tsx', 'ParentConversationSheet.tsx',
   // The education guide has its own guide style.
   'EducationIndexPage.tsx', 'EducationModulePage.tsx',
 ])

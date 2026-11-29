@@ -9,7 +9,6 @@ import {
   deleteAccommodation,
   listAccommodationNotes,
   type Accommodation,
-  type AccommodationState,
 } from '../../api/accommodations'
 import { getPatientInsights, addInsightToPlan, removeInsight, type PatientInsight } from '../../api/treatment'
 import { clampDtInput } from '../../pages/practitioner/patient/shared'
@@ -17,13 +16,6 @@ import { Chrome } from '../../pages/practitioner/sessionKit'
 import ChildRatingSheet from './ChildRatingSheet'
 
 type TriggerLite = { id: string; name: string }
-
-/** Where the parent has got to with each one. "Working on it" is the weekly focus. */
-const STATES: { key: AccommodationState; label: string; hint: string; color: string; bg: string }[] = [
-  { key: 'not_started', label: 'Not started', hint: 'Not being worked on yet.', color: 'var(--float-text-secondary)', bg: 'var(--float-surface-sunken)' },
-  { key: 'started', label: 'Working on it', hint: 'On the parent’s home screen, with a weekly check-in.', color: 'var(--float-warning)', bg: 'var(--float-warning-bg)' },
-  { key: 'stopped', label: 'Stopped', hint: 'The parent doesn’t do this any more.', color: 'var(--float-success)', bg: 'var(--float-success-bg)' },
-]
 
 /** "5" single, "5–9" range, null when there is none. */
 function rangeLabel(lo: number | null | undefined, hi: number | null | undefined): string | null {
@@ -201,7 +193,7 @@ export default function ParentPlanPanel({
   ) : (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
       {/* Names the number column, lined up over each row's score box. */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: -2, paddingRight: editing ? 24 : 130 }}>
+      <div style={{ display: 'flex', gap: 10, marginBottom: -2, paddingRight: editing ? 24 : 10 }}>
         <span style={{ flex: 1 }} />
         <span style={{ width: editing ? 104 : 60, textAlign: 'center', fontSize: 9.5, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#4d8478', lineHeight: 1.15 }}>Fear Level</span>
       </div>
@@ -413,22 +405,19 @@ function SituationSuggestions({ patientId, items, onAdded }: {
 }
 
 /** One accommodation, styled like a ladder step. Building: rename, score, remove. Saved (view):
- *  the score, where the parent is with it, and Plan it. */
+ *  its Fear Level range. */
 function AccommodationRow({ accommodation: a, editing, note, onSave, onDelete }: {
   accommodation: Accommodation
   editing: boolean
   /** The parent's latest "how did it go?" note on this accommodation, if any. */
   note?: string | null
-  onSave: (data: { name?: string; distress_min?: number | null; distress_max?: number | null; status?: AccommodationState }) => Promise<unknown>
+  onSave: (data: { name?: string; distress_min?: number | null; distress_max?: number | null }) => Promise<unknown>
   onDelete: () => void
 }) {
-  const [planning, setPlanning] = useState(false)
-  const [picked, setPicked] = useState<AccommodationState>(a.status)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [editingName, setEditingName] = useState(false)
   const [draft, setDraft] = useState(a.name)
 
-  const state = STATES.find(s => s.key === a.status) ?? STATES[0]
   const score = rangeLabel(a.distress_min, a.distress_max) ?? '–'
   const parentThinks = rangeLabel(a.parent_estimate_min, a.parent_estimate_max)
 
@@ -439,31 +428,8 @@ function AccommodationRow({ accommodation: a, editing, note, onSave, onDelete }:
     else setDraft(a.name)
   }
 
-  if (planning) {
-    return (
-      <div style={{ background: 'var(--float-surface)', border: '1px solid var(--float-primary)', borderRadius: 'var(--float-radius-card)', padding: '14px 16px' }}>
-        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--float-text)', marginBottom: '10px' }}>Plan &ldquo;{a.name}&rdquo;</div>
-        <div role="radiogroup" aria-label={`Where the parent is with “${a.name}”`} style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
-          {STATES.map(s => (
-            <label key={s.key} style={{ display: 'flex', alignItems: 'baseline', gap: '8px', fontSize: '13px', color: 'var(--float-text)', cursor: 'pointer' }}>
-              <input type="radio" name={`state-${a.id}`} checked={picked === s.key} onChange={() => setPicked(s.key)} style={{ cursor: 'pointer' }} />
-              <span style={{ fontWeight: 600 }}>{s.label}</span>
-              <span style={{ fontSize: '12px', color: 'var(--float-text-hint)' }}>{s.hint}</span>
-            </label>
-          ))}
-        </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button onClick={async () => { if (picked !== a.status) await onSave({ status: picked }); setPlanning(false) }}
-            style={{ fontSize: '13px', fontWeight: 600, color: '#fff', background: 'var(--float-primary)', border: 'none', borderRadius: 'var(--float-radius-sm)', padding: '7px 14px', cursor: 'pointer' }}>Save</button>
-          <button onClick={() => { setPicked(a.status); setPlanning(false) }}
-            style={{ fontSize: '13px', color: 'var(--float-text-hint)', background: 'none', border: 'none', cursor: 'pointer', padding: '7px 8px' }}>Cancel</button>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div style={{ background: 'var(--float-surface)', border: `1px solid ${a.status === 'started' ? 'var(--float-primary)' : '#e6efec'}`, borderRadius: 'var(--float-radius-card)', padding: '8px 6px 8px 11px' }}>
+    <div style={{ background: 'var(--float-surface)', border: '1px solid #e6efec', borderRadius: 'var(--float-radius-card)', padding: '8px 6px 8px 11px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       {editing && editingName ? (
         <input value={draft} autoFocus onChange={e => setDraft(e.target.value)} onBlur={rename}
@@ -480,6 +446,10 @@ function AccommodationRow({ accommodation: a, editing, note, onSave, onDelete }:
 
       <span aria-hidden="true" style={{ flex: 1, minWidth: 12, alignSelf: 'flex-end', marginBottom: 5, borderBottom: '1px dotted #dde8e6' }} />
 
+      {!editing && parentThinks && (
+        <span style={{ flexShrink: 0, fontSize: 10.5, color: 'var(--float-text-hint)' }} title="What the parent estimated">≈{parentThinks}</span>
+      )}
+
       {editing ? (
         <RangeScore min={a.distress_min ?? null} max={a.distress_max ?? null} label={a.name}
           onSet={(loN, hiN) => onSave({ distress_min: loN, distress_max: hiN })} />
@@ -488,20 +458,6 @@ function AccommodationRow({ accommodation: a, editing, note, onSave, onDelete }:
           style={{ flexShrink: 0, minWidth: 48, textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--float-primary-text)', background: 'var(--float-primary-light)', borderRadius: 'var(--float-radius-pill)', padding: '3px 12px', whiteSpace: 'nowrap' }}>
           {score}
         </span>
-      )}
-
-      {!editing && (
-        <>
-          <span style={{ flexShrink: 0, width: 96, textAlign: 'center', fontSize: 11, fontWeight: 700, color: state.color, background: state.bg, borderRadius: 'var(--float-radius-pill)', padding: '3px 6px' }}>{state.label}</span>
-          <button onClick={() => { setPicked(a.status); setPlanning(true) }} title="Where the parent is with stopping this" data-walkthrough="plan-it"
-            style={{ fontSize: 11, fontWeight: 700, flexShrink: 0, whiteSpace: 'nowrap', width: 64, textAlign: 'center', borderRadius: 'var(--float-radius-pill)', padding: '3px 0', color: '#3f8a78', background: 'var(--float-surface)', border: '1px solid var(--float-border)', cursor: 'pointer' }}>
-            Plan it
-          </button>
-        </>
-      )}
-
-      {!editing && parentThinks && (
-        <span style={{ flexShrink: 0, fontSize: 10.5, color: 'var(--float-text-hint)' }} title="What the parent estimated">≈{parentThinks}</span>
       )}
 
       {editing && (confirmRemove ? (

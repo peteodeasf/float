@@ -1040,15 +1040,6 @@ Found while checking, before building:
 - **How to tell it worked:** a test that a 7-character parent password is refused.
 - **Gate:** touches sign-in, so `/security-review`. **Depends on:** nothing.
 
-## Parent experiments: the clinician can set one up, but the parent never sees it `M`
-- **Today:** the clinician sets up an experiment with the parent on the Exposures tab
-  (`apps/web/src/components/practitioner/ParentExperimentSheet.tsx`). No parent screen shows or
-  records it, though `apps/web/src/api/parentExperiments.ts` has the functions. Found 2026-10-21.
-- **What changes:** a product decision first: should the parent see and record these in their app?
-  If yes, it needs a plan.
-- **How to tell it worked:** to be decided with the plan.
-- **Gate:** clinical (accommodation work), so Peter decides. **Depends on:** nothing.
-
 ## Monitoring: only the first parent gets the evening reminders `S`
 - **Today:** the evening email ("Anything come up with [child] today?") goes only to
   `MonitoringForm.parent_email`, the first parent with an email
@@ -1077,15 +1068,6 @@ Found while checking, before building:
   in the app links to the page. Found 2026-11-23.
 - **What changes:** Peter decides: link it from the Monitoring tab, or remove the page.
 - **How to tell it worked:** a clinician can reach it from the Monitoring tab, or the route is gone.
-- **Gate:** screen change, so Peter approves. **Depends on:** nothing.
-
-## Accommodations: the "Working on it" hint names the wrong parent screen `S`
-- **Today:** the hint for Working on it says "On the parent's home screen, with a weekly check-in"
-  (`apps/web/src/components/practitioner/ParentPlanPanel.tsx` line 24). The weekly check-in is on
-  the parent's Progress screen (`apps/web/src/pages/parent/ParentProgressPage.tsx`, "Your week").
-  Found 2026-11-23.
-- **What changes:** make the hint say where the check-in is.
-- **How to tell it worked:** the hint matches the parent app.
 - **Gate:** screen change, so Peter approves. **Depends on:** nothing.
 
 ## Access: the Parent dot does not show whether a parent was invited `S`

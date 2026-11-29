@@ -1,5 +1,7 @@
 # The parent's weekly check-in
 
+> **Superseded 2026-11-29** by [`accommodations-through-action-plan.md`](accommodations-through-action-plan.md): the check-in asks about accommodations on the shared action plan, not Working on it.
+
 From the backlog (Peter, 2026-08-31): once a week the parent answers one question about their focus
 accommodation — **held every time / mostly / gave in**. It is what tells the clinician whether the
 parent is ready to move to the next accommodation, not a status report.

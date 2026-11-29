@@ -1,10 +1,5 @@
 import { apiClient } from './client'
 
-/** Where the parent has got to with stopping it. `started` shows as "Working on it": what the
- *  parent's weekly check-in and home screen follow (Peter, 2026-09-13, merging it with the weekly
- *  focus). docs/plans/parent-accommodations-like-the-ladder.md */
-export type AccommodationState = 'not_started' | 'started' | 'stopped'
-
 export interface Accommodation {
   id: string
   treatment_plan_id: string
@@ -20,12 +15,11 @@ export interface Accommodation {
   parent_estimate_max?: number | null
   /** Set when the child rated distress_min/max themselves; null means the clinician's guess. */
   child_rated_at?: string | null
-  status: AccommodationState
   accommodator: string
   created_at: string
 }
 
-/** The parent's weekly answer about an accommodation they are working on. docs/plans/weekly-checkin.md */
+/** The parent's weekly answer about an accommodation on the action plan. docs/plans/weekly-checkin.md */
 export interface AccommodationCheckin {
   id: string
   accommodation_id: string
@@ -64,9 +58,7 @@ export interface CreateAccommodationData {
   distress_max?: number | null
 }
 
-export type UpdateAccommodationData = Partial<
-  CreateAccommodationData & { status: AccommodationState }
->
+export type UpdateAccommodationData = Partial<CreateAccommodationData>
 
 /** In session: the child's rating, typed by the clinician. */
 export const rateWithChild = async (planId: string, id: string, lo: number, hi: number): Promise<Accommodation> =>

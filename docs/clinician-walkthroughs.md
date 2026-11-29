@@ -118,15 +118,14 @@ here.
 4. **Rate with the child.** Child ratings opens a full-screen sheet. Ask the child how hard it would
    be if the parent stopped each one, and type what they say. [Child ratings]
 5. **Save.** Save plan closes the builder. [Save plan]
-6. **Set the status.** Plan it lets you choose Not started, Working on it or Stopped. [Plan it]
 
-**What the parent sees:** Each accommodation marked Working on it gets a weekly check-in: "This
+**What the parent sees:** Each accommodation on a shared action plan gets a weekly check-in: "This
 week, did you hold the line?", with Every time, Mostly and I gave in. On the parent's home screen,
 accommodations show under the child's upcoming exposures, and the parent can write "How did it go?"
 notes. The latest note shows on your list as "Parent: …".
 
 **Things to know**
-- Only you set the status. The parent cannot change it.
+- To have the parent work on one, add it to the action plan.
 - The child never sees the parent's estimate. You see it as ≈ next to the Fear Level.
 - A Fear Level you type in Build plan counts as your guess. One entered on the Child ratings sheet
   counts as the child's rating.
@@ -221,8 +220,7 @@ Each needs a decision or a fix before the walkthrough can be final. All are in `
    (`reminder_jobs.py:339-362`). A second parent gets the first email only.
 3. **Monitoring:** nothing in the app marks a form Submitted, so that status may never show.
 4. **Monitoring:** the page with Print / Save PDF of the monitoring log has no link to it.
-5. **Accommodations:** the hint for Working on it says "On the parent's home screen, with a weekly
-   check-in" (`ParentPlanPanel.tsx:24`). The check-in is on the parent's Progress screen.
+5. ~~Accommodations: the Working on it hint~~ Removed 2026-11-29 with the status.
 6. **Access:** the Parent dot shows only that a parent email is on the profile, not that a parent
    was invited or signed in.
 7. **Access:** there is no way to resend a parent's invite or give a parent a new password.
@@ -230,6 +228,5 @@ Each needs a decision or a fix before the walkthrough can be final. All are in `
 9. **Progress:** the Belief in Prediction graph plots belief before the exposure, not after.
 10. **Progress:** the older Progress page (`/patients/:id/progress`) has no link to it. Possibly
     leftover code.
-11. **Parent experiments** can still be set up from the Progress tab (Set one up with the parent),
-    though the parent app dropped them on 2026-09-21. Left out of the walkthroughs.
+11. ~~Parent experiments~~ Removed 2026-11-29.
 12. **Session mode** has no entry of its own. It opens from ⛶ Full screen in the ladder conversation.

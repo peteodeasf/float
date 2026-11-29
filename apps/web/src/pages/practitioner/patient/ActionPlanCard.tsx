@@ -404,8 +404,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
   const usedRungs = new Set(items.filter(i => i.kind === 'exposure').map(i => i.avoidance_behavior_id).filter((x): x is string => !!x))
   const usedTools = new Set(items.map(i => i.tool_id))
   const canAdd = (t: ToolPage) => t.examples.length > 0 || !usedTools.has(t.id)
-  const working = accommodations.filter(a => a.status === 'started')
-  const accChoices = working.filter(a => !items.some(i => i.accommodation_behavior_id === a.id))
+  const accChoices = accommodations.filter(a => !items.some(i => i.accommodation_behavior_id === a.id))
   const badDates = endsOn < startsOn
   const emptyText = items.some(d => (d.kind === 'parent_instruction' || d.kind === 'reward' || (d.kind === 'tool' && !d.tool_id)) && !(d.text ?? '').trim())
   // On a draft, the exposures not yet set up with High confidence: they block sharing.
@@ -516,8 +515,8 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
               </div>
             ))}
           </Lines>
-          {working.length === 0
-            ? <p style={hint}>None yet. Mark an accommodation "Working on it" on the Accommodations sub-tab first.</p>
+          {accommodations.length === 0
+            ? <p style={hint}>None yet. Add accommodations on the Accommodations sub-tab first.</p>
             : accChoices.length > 0 && (
               <select aria-label="Add an accommodation" value=""
                 onChange={e => { const a = accChoices.find(x => x.id === e.target.value); if (a) add({ key: newKey(), kind: 'accommodation', accommodation_behavior_id: a.id, label: a.name }) }}

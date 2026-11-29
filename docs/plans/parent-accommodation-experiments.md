@@ -1,5 +1,7 @@
 # Parent accommodation experiments
 
+> **Superseded 2026-11-29** by [`accommodations-through-action-plan.md`](accommodations-through-action-plan.md): parent experiments were removed.
+
 **Agreed with Peter 2026-09-11.** Building.
 
 From the backlog and Peter's July parent plan (`float_parent_experience_plan.md` §2): *"The parent

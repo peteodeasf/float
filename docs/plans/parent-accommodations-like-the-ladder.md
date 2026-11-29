@@ -1,5 +1,7 @@
 # Parent Accommodations, working like the exposure ladder
 
+> **Superseded 2026-11-29** by [`accommodations-through-action-plan.md`](accommodations-through-action-plan.md): no status, no Plan it, no parent experiments. The list itself stands.
+
 Peter, 2026-09-13: the Parent Accommodations panel is "so confusing". It was meant to work like the
 child's exposure ladder. **Built 2026-09-13**, with the decisions below.
 

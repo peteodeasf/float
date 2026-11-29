@@ -20,9 +20,9 @@ const EXPOSURE = {
   scheduled_time_bucket: 'afternoon', status: 'committed',
 }
 const ACCS = [
-  { id: 'a1', name: "I tell him he doesn't have to go", trigger_situation_id: 's1', fear_min: 6, fear_max: 8, status: 'started', display_order: 0 },
-  { id: 'a2', name: 'I stay right next to him', trigger_situation_id: 's1', fear_min: 4, fear_max: 6, status: 'not_started', display_order: 1 },
-  { id: 'a3', name: 'Something in another situation', trigger_situation_id: 's2', fear_min: 3, fear_max: 3, status: 'not_started', display_order: 0 },
+  { id: 'a1', name: "I tell him he doesn't have to go", trigger_situation_id: 's1', fear_min: 6, fear_max: 8, this_week: true, display_order: 0 },
+  { id: 'a2', name: 'I stay right next to him', trigger_situation_id: 's1', fear_min: 4, fear_max: 6, this_week: false, display_order: 1 },
+  { id: 'a3', name: 'Something in another situation', trigger_situation_id: 's2', fear_min: 3, fear_max: 3, this_week: false, display_order: 0 },
 ]
 
 function open({ shared = true, exposures = [EXPOSURE], accommodations = ACCS }: {
