@@ -178,7 +178,8 @@ class AccommodationMoment(Base):
 
 
 class AccommodationCheckin(Base):
-    """The parent's weekly answer about their focus accommodation: held every time, mostly, or
+    """No longer used (Peter, 2026-11-29): answers are on the action plan. Only the table is kept.
+    The parent's weekly answer about their focus accommodation: held every time, mostly, or
     gave in. One per parent, accommodation and week; answering again that week changes it.
 
     Replaced AccommodationMoment, one tap per moment, on 2026-09-10 (Peter): logging every moment

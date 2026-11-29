@@ -505,7 +505,7 @@ child's own words or their ratings of each exposure. Off for every child to star
 |---|---|---|
 | **Two-parent accounts** | **Planned 2026-09-15, not started** — [`two-parent-accounts.md`](plans/two-parent-accounts.md). No migration needed: the link table already holds two parents. Peter's decisions: a chat thread per parent, both parents answer the weekly check-in, both get reminder emails with a switch each, and a monitoring link each with the clinician seeing who wrote what. Two to three weeks. | L |
 | **Parent accommodation experiments** | Not built. commit → before → after → too_hard, the same lifecycle the child's experiments have. | L |
-| **Weekly consistency check-in — it is a GATE, not a report** | **BUILT 2026-09-10** — [`weekly-checkin.md`](plans/weekly-checkin.md). Replaces logging each moment (Peter's call). Was: not built. Once a week the parent answers one question about their focus accommodation: **held every time / mostly / caved**. Deliberately not per-instance logging — recording every moment is more than most parents sustain. Re-read of the book, 2026-08-31: step 4 moves to the next accommodation once the parent and child are comfortable without the first, so this answer is **what decides whether they advance**, not a status update. Lapses surface to the clinician. | M |
+| **Weekly consistency check-in — it is a GATE, not a report** | **Replaced 2026-11-29** by one answer per action plan ([`accommodation-check-off.md`](plans/accommodation-check-off.md)). **BUILT 2026-09-10** — [`weekly-checkin.md`](plans/weekly-checkin.md). Replaces logging each moment (Peter's call). Was: not built. Once a week the parent answers one question about their focus accommodation: **held every time / mostly / caved**. Deliberately not per-instance logging — recording every moment is more than most parents sustain. Re-read of the book, 2026-08-31: step 4 moves to the next accommodation once the parent and child are comfortable without the first, so this answer is **what decides whether they advance**, not a status update. Lapses surface to the clinician. | M |
 | **Parent exposure reminders** | Not built, and blocked: needs a scheduler, which does not exist. Fires on the scheduled date and on the child's commit, telling the parent what to do and what not to do. | L |
 | **Child rates parent accommodations** | Not built, and it is what the plan's ORDER depends on — today the clinician guesses it. Now part of the accommodation conversation below rather than a feature on its own. | M |
 | **Progress and charts** | Not built. | M |
@@ -1707,3 +1707,25 @@ Found 2026-11-25 while building action plans.
 - **How to tell it worked:** a test that signs in as one parent, signs out, signs in as another, and
   checks the first family's action plan is not rendered.
 - **Gate:** `/security-review` (data reaching the wrong family).
+
+## A line whose accommodation was deleted blocks saving the action plan `S`
+
+Found in review 2026-11-29, from the code.
+
+- **Today:** `_check_item` in `backend/app/services/action_plan_service.py` refuses an accommodation
+  line with no accommodation ("Pick an accommodation"). Deleting an accommodation leaves such a line,
+  and the plan can't be saved until it is removed. An exposure line is allowed to stay.
+- **What changes:** let an existing accommodation line stay, as an exposure line does.
+- **How to tell it worked:** a test that deletes the accommodation and then saves the plan.
+- **Gate:** none. **Depends on:** nothing.
+
+## A tick on an older plan replaces the plan in the family's app `S`
+
+Found in review 2026-11-29, from the code.
+
+- **Today:** the parent's and child's tick routes (`routers/parent.py`, `routers/patients.py`) accept a
+  line on any shared plan, including one not started, and return that plan. The app then shows it as the
+  current one until it refetches.
+- **What changes:** accept only lines on the plan in their app (`current_for_family`).
+- **How to tell it worked:** a test where a tick on an older or upcoming plan gets 404.
+- **Gate:** `/security-review`. **Depends on:** nothing.

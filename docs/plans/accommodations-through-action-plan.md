@@ -1,5 +1,7 @@
 # Accommodations are worked on through the action plan
 
+> **Changed 2026-11-29** ([`accommodation-check-off.md`](accommodation-check-off.md)): the weekly check-in, its email and its flag are replaced by one answer per action plan.
+
 **Status:** agreed with Peter 2026-11-29.
 
 ## Decisions (Peter, 2026-11-29)

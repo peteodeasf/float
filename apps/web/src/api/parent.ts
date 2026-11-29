@@ -1,5 +1,4 @@
 import { parentApiClient } from './client'
-import type { CheckinAnswer } from '../lib/checkin'
 
 export interface UpcomingExposure {
   id: string
@@ -19,8 +18,6 @@ export interface ParentAccommodation {
   description: string | null
   trigger_situation_id: string | null
   display_order: number | null
-  /** On a shared action plan this week: the weekly check-in asks about it. */
-  this_week: boolean
   /** The parent's own estimate from the accommodation conversation. */
   parent_estimate_min?: number | null
   parent_estimate_max?: number | null
@@ -97,25 +94,6 @@ export const getParentAccommodations = async (): Promise<ParentAccommodation[]> 
 
 export const getSituationTips = async (situationId: string): Promise<ParentTip[]> =>
   (await parentApiClient.get(`/parent/situations/${situationId}/tips`)).data
-
-/** The parent's weekly check-in. docs/plans/weekly-checkin.md */
-export interface ParentCheckin {
-  id: string
-  accommodation_id: string
-  accommodation_name: string | null
-  week_start: string
-  answer: CheckinAnswer
-  updated_at: string | null
-}
-
-export const getMyCheckins = async (): Promise<ParentCheckin[]> =>
-  (await parentApiClient.get('/parent/checkins')).data
-
-export const saveCheckin = async (data: {
-  accommodation_id: string
-  answer: CheckinAnswer
-  week_start: string
-}): Promise<ParentCheckin> => (await parentApiClient.post('/parent/checkins', data)).data
 
 /** The parent's half of the accommodation conversation. What they say becomes suggestions for the
  *  clinician, never plan rows. docs/plans/accommodation-conversation.md */

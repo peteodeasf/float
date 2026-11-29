@@ -119,8 +119,8 @@ here.
    be if the parent stopped each one, and type what they say. [Child ratings]
 5. **Save.** Save plan closes the builder. [Save plan]
 
-**What the parent sees:** Each accommodation on a shared action plan gets a weekly check-in: "This
-week, did you hold the line?", with Every time, Mostly and I gave in. On the parent's home screen,
+**What the parent sees:** Each accommodation on a shared action plan asks "Did you hold
+the line?", with Every time, Mostly and Not yet. On the parent's home screen,
 accommodations show under the child's upcoming exposures, and the parent can write "How did it go?"
 notes. The latest note shows on your list as "Parent: …".
 
@@ -134,7 +134,7 @@ notes. The latest note shows on your list as "Parent: …".
 
 ## Progress
 
-**What it's for:** How the child's exposures are going, and the parent's weekly check-ins.
+**What it's for:** How the child's exposures are going, and what the parent answered.
 
 **Before you start:** At least one completed exposure, for the graph and averages.
 
@@ -145,7 +145,6 @@ notes. The latest note shows on your list as "Parent: …".
    or Fear Level. [Fear Level]
 3. **Pick a week and a day.** Use the arrows to change week. Click a day to see its exposures, each
    with Predicted and Actual. [Previous week]
-4. **Check the parent's work.** Under Parent, Weekly check-ins shows each answer. [Weekly check-ins]
 
 **What the family sees:** This tab is only in the clinician app. The parent sees the child's ladder,
 what is planned and what is done, only if you tick "Parents can see the child's progress" under

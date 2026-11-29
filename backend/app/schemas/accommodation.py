@@ -50,8 +50,6 @@ class ParentAccommodationResponse(BaseModel):
     name: str
     description: Optional[str] = None
     display_order: Optional[int] = None
-    # On a shared action plan this week, so the weekly check-in asks about it. Set by the route.
-    this_week: bool = False
     # The parent's own estimate, from the accommodation conversation. Theirs to see.
     parent_estimate_min: Optional[float] = None
     parent_estimate_max: Optional[float] = None

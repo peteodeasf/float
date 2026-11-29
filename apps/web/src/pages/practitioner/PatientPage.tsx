@@ -29,7 +29,6 @@ import ActionPlansSection from './patient/ActionPlansSection'
 import { fetchFormulation, createFormulation, updateFormulation } from '../../api/formulation'
 import PractitionerNav from '../../components/ui/PractitionerNav'
 import ParentPlanPanel from '../../components/practitioner/ParentPlanPanel'
-import ParentProgressSection from '../../components/practitioner/ParentProgressSection'
 import { RecordingsInProgress, RecordedNoteDetails } from '../../components/practitioner/RecordedNoteParts'
 import { btn, buttonRow, liveDot, chip, iconBtn, tab, tabBar, tabCount, subTab, subTabBar, segGroup, segLabel, segItem, menuPanel, menuItem } from '../../components/ui/buttons'
 import { Button } from '../../components/ui/primitives'
@@ -1424,10 +1423,7 @@ export default function PatientPage() {
 
   const progressContent = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <ProgressTab patientId={patientId!} planId={plan?.id ?? null} childName={patient?.name?.split(' ')[0] || 'Child'} experiments={patientExperiments ?? []} />
-      {/* The parent's progress: their weekly check-ins. Peter, 2026-09-13:
-          tracking is here, the plan is on the Plan tab. */}
-      {plan?.id && <ParentProgressSection planId={plan.id} />}
+      <ProgressTab patientId={patientId!} childName={patient?.name?.split(' ')[0] || 'Child'} experiments={patientExperiments ?? []} />
     </div>
   )
 

@@ -9,7 +9,7 @@ from app.models.downward_arrow import DownwardArrow
 from app.models.message import Message
 from app.models.monitoring import MonitoringForm, MonitoringEntry, MonitoringNote, MonitoringRecipient
 from app.models.session_note import SessionNote, SessionRecording
-from app.models.action_plan import ActionPlan, ActionPlanItem
+from app.models.action_plan import ActionPlan, ActionPlanItem, AccommodationAnswer
 from app.models.tool import Tool, ToolExample, ToolImage, ToolHighlight, ToolOpen
 from app.models.waitlist import WaitlistEntry
 from app.models.codesign import CodesignSession, CodesignSignup

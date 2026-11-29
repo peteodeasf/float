@@ -3,11 +3,11 @@
 All routes are gated by `get_parent_context` (the logged-in parent → their linked
 child). MVP is single-child, so every endpoint targets the first linked child.
 The parent's job is child-support-forward: see the child's upcoming exposures,
-work the assigned accommodation, check in on it weekly, get situational tips, and chat with
+work the accommodations on the action plan, get situational tips, and chat with
 the clinician.
 """
 import uuid
-from datetime import date, datetime, timezone, timedelta
+from datetime import datetime, timezone, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -18,14 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.models.patient import PatientProfile, PractitionerProfile
 from app.models.treatment import TreatmentPlan, TriggerSituation, AvoidanceBehavior
-from app.models.experiment import Experiment, AccommodationBehavior, AccommodationCheckin, AccommodationNote
+from app.models.experiment import Experiment, AccommodationBehavior, AccommodationNote
 from app.models.message import Message
 from app.models.jit_content import JitTip, JitTipTag, TriggerSituationTag
 from app.api.routers.patients import get_parent_context, step_status
 from app.services.accommodation_conversation import answer, conversation, name_one, suggestion_out
-from app.services.action_plan_service import accommodations_this_week
-from app.services.reminder_jobs import local_time
 from app.core.behavior_types import LADDER_TYPES
+from app.services.reminder_jobs import local_time
 from app.services.accommodation_service import get_accommodations_for_plan
 from app.schemas.accommodation import (
     ParentAccommodationResponse, SuggestionCreate, SuggestionUpdate,
@@ -212,9 +211,8 @@ async def parent_accommodations(
     context: tuple = Depends(get_parent_context),
     db: AsyncSession = Depends(get_db),
 ):
-    """The child's accommodation ladder, ordered by display_order, each saying
-    whether it is on the action plan this week (what the weekly check-in asks about)."""
-    user, children = context
+    """The child's accommodation ladder, ordered by display_order."""
+    _, children = context
     child = _first_child(children)
     plan = await _child_plan(db, child)
     if not plan:
@@ -223,13 +221,9 @@ async def parent_accommodations(
     # The child's own rating only when the clinician has chosen to show it (Peter, 2026-09-10), and
     # only once the child has given it — until then the number is the clinician's guess.
     show = child.accommodation_ratings_shared_at is not None
-    # Sunday evening where they live is already Monday in UTC, so the week is the parent's own.
-    now = datetime.now(timezone.utc)
-    this_week = await accommodations_this_week(db, child.id, (local_time(now, user.timezone) or now).date())
     out = []
     for a in rows:
         r = ParentAccommodationResponse.model_validate(a)
-        r.this_week = a.id in this_week
         # The accommodation's Fear Level range, shown to the parent to rank accommodations under
         # each of the child's exposures (Peter, 2026-09-21).
         r.fear_min = float(a.distress_min) if a.distress_min is not None else None
@@ -336,108 +330,6 @@ async def parent_situation_tips(
         if tip_tag_ids & situation_tag_ids:
             out.append({"id": str(tip.id), "title": tip.title, "body": tip.body})
     return out
-
-
-# ── The weekly check-in ──────────────────────────────────────────────────────
-# Once a week the parent answers one question about each accommodation on the action plan. It replaced logging
-# each moment (Peter, 2026-09-10): per-moment logging is what parents stop keeping up, and the weekly
-# answer is what the clinician decides moving on from. docs/plans/weekly-checkin.md
-
-class CheckinCreate(BaseModel):
-    accommodation_id: uuid.UUID
-    answer: Literal["every_time", "mostly", "gave_in"]
-    # The Monday of the week, in the parent's own time. The app works it out, since the server does
-    # not know their timezone.
-    week_start: date
-
-
-def _checkin_out(c: AccommodationCheckin, name: str | None) -> dict:
-    return {
-        "id": str(c.id),
-        "accommodation_id": str(c.accommodation_id),
-        "accommodation_name": name,
-        "week_start": c.week_start.isoformat(),
-        "answer": c.answer,
-        "updated_at": c.updated_at.isoformat() if c.updated_at else None,
-    }
-
-
-@parent_router.post("/checkins")
-async def save_checkin(
-    data: CheckinCreate,
-    context: tuple = Depends(get_parent_context),
-    db: AsyncSession = Depends(get_db),
-):
-    """This week's answer, or a change to it. One per parent, accommodation and week."""
-    current_user, children = context
-    child = _first_child(children)
-    plan = await _child_plan(db, child)
-    if not plan:
-        raise HTTPException(status_code=400, detail="No active plan for this child")
-    # Only an accommodation on this family's own plan.
-    acc = (await db.execute(
-        select(AccommodationBehavior).where(
-            AccommodationBehavior.id == data.accommodation_id,
-            AccommodationBehavior.treatment_plan_id == plan.id,
-        )
-    )).scalar_one_or_none()
-    if not acc:
-        raise HTTPException(status_code=404, detail="Accommodation not found")
-
-    # This week's Monday or last week's, allowing a day either way for the parent's timezone. Last
-    # week's so that a parent answering on Monday morning about the week before is not refused.
-    today = datetime.now(timezone.utc).date()
-    if data.week_start.weekday() != 0 or not (
-        today - timedelta(days=14) < data.week_start <= today + timedelta(days=1)
-    ):
-        raise HTTPException(status_code=422, detail="Check in for this week or last week")
-
-    checkin = (await db.execute(
-        select(AccommodationCheckin).where(
-            AccommodationCheckin.accommodation_id == acc.id,
-            AccommodationCheckin.parent_user_id == current_user.id,
-            AccommodationCheckin.week_start == data.week_start,
-        )
-    )).scalar_one_or_none()
-    if checkin:
-        checkin.answer = data.answer
-        checkin.updated_at = datetime.now(timezone.utc)
-    else:
-        checkin = AccommodationCheckin(
-            treatment_plan_id=plan.id,
-            accommodation_id=acc.id,
-            parent_user_id=current_user.id,
-            organization_id=child.organization_id,
-            week_start=data.week_start,
-            answer=data.answer,
-        )
-        db.add(checkin)
-    await db.commit()
-    await db.refresh(checkin)
-    return _checkin_out(checkin, acc.name)
-
-
-@parent_router.get("/checkins")
-async def my_checkins(
-    context: tuple = Depends(get_parent_context),
-    db: AsyncSession = Depends(get_db),
-):
-    """This parent's own check-ins on the child's current plan, latest week first."""
-    current_user, children = context
-    child = _first_child(children)
-    plan = await _child_plan(db, child)
-    if not plan:
-        return []
-    rows = (await db.execute(
-        select(AccommodationCheckin, AccommodationBehavior.name)
-        .join(AccommodationBehavior, AccommodationBehavior.id == AccommodationCheckin.accommodation_id)
-        .where(
-            AccommodationCheckin.treatment_plan_id == plan.id,
-            AccommodationCheckin.parent_user_id == current_user.id,
-        )
-        .order_by(AccommodationCheckin.week_start.desc())
-    )).all()
-    return [_checkin_out(c, name) for c, name in rows]
 
 
 # ── Naming the accommodations ────────────────────────────────────────────────
@@ -576,6 +468,16 @@ class TickIn(BaseModel):
     done: bool
 
 
+def _today_for(user):
+    """The date where the parent lives, so the plan in the app is the one their emails are about."""
+    now = datetime.now(timezone.utc)
+    return (local_time(now, user.timezone) or now).date()
+
+
+class AnswerIn(BaseModel):
+    answer: Literal["every_time", "mostly", "not_yet"] | None = None  # none takes it back
+
+
 @parent_router.get("/action-plan")
 async def parent_action_plan(
     context: tuple = Depends(get_parent_context),
@@ -583,12 +485,12 @@ async def parent_action_plan(
 ):
     """The plan running now (else the latest that has started), every line but check-in notes."""
     from app.services import action_plan_service
-    _, children = context
+    user, children = context
     child = _first_child(children)
-    plan = await action_plan_service.current_for_family(db, child.id)
+    plan = await action_plan_service.current_for_family(db, child.id, _today_for(user))
     if plan is None:
         return None
-    return (await action_plan_service.plans_out(db, [plan], audience="parent"))[0]
+    return (await action_plan_service.plans_out(db, [plan], audience="parent", parent_id=user.id))[0]
 
 
 @parent_router.put("/action-plan-items/{item_id}/tick")
@@ -601,7 +503,7 @@ async def parent_ticks(
     """The parent ticks a tool, strategy or reward on their child's plan (a reward: it was given)."""
     from app.models.action_plan import ActionPlan, ActionPlanItem
     from app.services import action_plan_service
-    _, children = context
+    user, children = context
     child = _first_child(children)
     item = (await db.execute(
         select(ActionPlanItem).join(ActionPlan, ActionPlan.id == ActionPlanItem.action_plan_id).where(
@@ -614,4 +516,47 @@ async def parent_ticks(
     action_plan_service.tick(item, data.done, "parent")
     await db.commit()
     plan = await db.get(ActionPlan, item.action_plan_id)
-    return (await action_plan_service.plans_out(db, [plan], audience="parent"))[0]
+    return (await action_plan_service.plans_out(db, [plan], audience="parent", parent_id=user.id))[0]
+
+
+@parent_router.put("/action-plan-items/{item_id}/answer")
+async def parent_answers(
+    item_id: uuid.UUID,
+    data: AnswerIn,
+    context: tuple = Depends(get_parent_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """How it went with an accommodation over the plan, on the plan in their app. Each parent has
+    their own answer. docs/plans/accommodation-check-off.md"""
+    from app.models.action_plan import ActionPlanItem
+    from app.services import action_plan_service
+    user, children = context
+    plan = await action_plan_service.current_for_family(db, _first_child(children).id, _today_for(user))
+    item = (await db.execute(
+        select(ActionPlanItem).where(
+            ActionPlanItem.id == item_id, ActionPlanItem.action_plan_id == plan.id,
+            ActionPlanItem.kind == "accommodation",
+        )
+    )).scalar_one_or_none() if plan else None
+    if item is None:
+        raise HTTPException(status_code=404, detail="Item not found")
+    await action_plan_service.answer_accommodation(db, item, data.answer, "parent", user.id)
+    await db.commit()
+    return (await action_plan_service.plans_out(db, [plan], audience="parent", parent_id=user.id))[0]
+
+
+@parent_router.get("/accommodation-answers")
+async def my_accommodation_answers(
+    context: tuple = Depends(get_parent_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """This parent's own answers on all their child's plans, for the screen once treatment is closed."""
+    from app.models.action_plan import AccommodationAnswer, ActionPlan, ActionPlanItem
+    user, children = context
+    return list((await db.execute(
+        select(AccommodationAnswer.answer)
+        .join(ActionPlanItem, ActionPlanItem.id == AccommodationAnswer.action_plan_item_id)
+        .join(ActionPlan, ActionPlan.id == ActionPlanItem.action_plan_id)
+        .where(ActionPlan.patient_id == _first_child(children).id,
+               AccommodationAnswer.answered_by == "parent", AccommodationAnswer.user_id == user.id)
+    )).scalars().all())

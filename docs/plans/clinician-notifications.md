@@ -1,5 +1,7 @@
 # Telling a clinician something needs attention
 
+> **Changed 2026-11-29** ([`accommodation-check-off.md`](accommodation-check-off.md)): the missed weekly check-in is now "No answer from the parent on the last action plan".
+
 **Planned 2026-09-01** from Peter's review. **Step 1 built 2026-09-11** (below).
 
 ## Today

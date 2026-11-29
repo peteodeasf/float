@@ -273,7 +273,7 @@ P1 is also used in area C. The rest (P2–P7) come after the clinician areas.
 - [ ] What you add shows to the clinician as a suggestion, not on the plan.
 
 ## P5. Progress
-- [ ] An accommodation on this week's shared action plan asks "did you hold the line?" → answer → "Your clinician will see it" → Change works.
+- [ ] Home → action plan → each accommodation asks "Did you hold the line?" → answer → press again to take it back.
 - [ ] Child's progress only shows once the clinician turns sharing on.
 
 ## P6. Chat

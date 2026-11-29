@@ -60,9 +60,9 @@ Checks: sections 15–17, and P3–P5.
    any. Add one to the action plan and share it.
 3. Turn on "Parents can see the child's progress" (Parent access panel).
 4. As the parent (private window, invite email): set a password, look at Home, write "How did it
-   go?" on the accommodation, and answer the weekly check-in on Progress.
+   go?" on the accommodation, and answer on the action plan on Home.
 5. Back as the clinician: do the parent's notes show?
-6. Progress tab → the weekly check-in answer shows.
+6. Progress tab → the parent's answer shows. Action plan → answer for them → both show.
 
 ## Journey 5 — Sessions and messages (20 min, needs a phone)
 Checks: sections 18–20, P6.

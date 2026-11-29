@@ -8,9 +8,8 @@
 import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getActionPlans, type ActionPlan, type ActionPlanItem } from '../../../api/action_plans'
-import { listAccommodationCheckins, type AccommodationCheckin } from '../../../api/accommodations'
 import type { PlannedExperiment } from '../../../api/treatment'
-import { answerInfo } from '../../../lib/checkin'
+import { answerInfo } from '../../../lib/accommodationAnswers'
 import {
   columnsFor, countsOf, exposureRungs, localDay, planToShow, sharedPlans,
   type Attempt, type Column, type Counts,
@@ -36,11 +35,10 @@ const num = (v: number | null | undefined) => (v == null ? null : Math.round(Num
 const pair = (a: number | null | undefined, b: number | null | undefined, unit = '') =>
   num(a) == null && num(b) == null ? '' : `${num(a) ?? '–'} → ${num(b) ?? '–'}${unit}`
 
-export function PlanProgress({ patientId, planId, childName, experiments, graph }: {
-  patientId: string; planId: string | null; childName: string; experiments: PlannedExperiment[]; graph: ReactNode
+export function PlanProgress({ patientId, childName, experiments, graph }: {
+  patientId: string; childName: string; experiments: PlannedExperiment[]; graph: ReactNode
 }) {
   const { data: plans } = useQuery({ queryKey: ['action-plans', patientId], queryFn: () => getActionPlans(patientId) })
-  const { data: checkins = [] } = useQuery({ queryKey: ['accommodation-checkins', planId], queryFn: () => listAccommodationCheckins(planId!), enabled: !!planId })
   const [view, setView] = useState<'plan' | 'all'>('plan')
   const [picked, setPicked] = useState<string | null>(null)
   const today = localDay(new Date().toISOString())
@@ -94,7 +92,7 @@ export function PlanProgress({ patientId, planId, childName, experiments, graph 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
           <ItemBox title={`${childName}'s to-dos`} items={showing.items.filter(i => i.kind === 'tool' && !i.parent_only)} render={i => tickCell(i)} />
           <ItemBox title="Parent" items={showing.items.filter(i => i.kind === 'accommodation' || i.kind === 'parent_instruction' || (i.kind === 'tool' && !!i.parent_only))}
-            render={i => parentCell(i, showing, checkins)} />
+            render={i => parentCell(i)} />
           <ItemBox title="Rewards" items={showing.items.filter(i => i.kind === 'reward')} render={i => tickCell(i, 'Given')} />
         </div>
         {graph}
@@ -118,7 +116,7 @@ export function PlanProgress({ patientId, planId, childName, experiments, graph 
         {exposureRungs(plans).map(r => (
           <ExposureGrid key={r.id} name={r.name} groups={shared.map(p => ({ plan: p, cols: columnsFor(r.id, p, plans, experiments, today) })).filter(g => g.cols.length > 0)} />
         ))}
-        <AllItems plans={shared} checkins={checkins} childName={childName} />
+        <AllItems plans={shared} childName={childName} />
         {graph}
       </>}
     </div>
@@ -195,7 +193,7 @@ function ExposureGrid({ name, groups }: { name: string; groups: { plan: ActionPl
   )
 }
 
-type Cell = { sign?: string; color?: string; text: string }
+type Cell = { sign?: string; color?: string; text: string; lines?: { who: string; info: ReturnType<typeof answerInfo> }[] }
 
 function tickCell(i: ActionPlanItem, doneText?: string): Cell {
   return i.done
@@ -203,24 +201,11 @@ function tickCell(i: ActionPlanItem, doneText?: string): Cell {
     : { sign: '✗', color: 'var(--float-warning)', text: doneText ? 'Not given' : '' }
 }
 
-/** The parent's weekly answer for this accommodation during this plan: the latest one. */
-function checkinFor(i: ActionPlanItem, plan: ActionPlan, checkins: AccommodationCheckin[]): AccommodationCheckin | null {
-  return checkins
-    .filter(c => c.accommodation_id === i.accommodation_behavior_id && c.week_start <= plan.ends_on && c.week_start >= addDays(plan.starts_on, -6))
-    .sort((a, b) => b.week_start.localeCompare(a.week_start))[0] ?? null
-}
-
-function addDays(day: string, n: number): string {
-  const d = new Date(`${day}T00:00:00`)
-  d.setDate(d.getDate() + n)
-  return localDay(d.toISOString())
-}
-
-function parentCell(i: ActionPlanItem, plan: ActionPlan, checkins: AccommodationCheckin[]): Cell {
+/** An accommodation: each answer and who gave it. Anything else: its tick. */
+function parentCell(i: ActionPlanItem): Cell {
   if (i.kind === 'accommodation') {
-    const c = checkinFor(i, plan, checkins)
-    const info = c ? answerInfo(c.answer) : null
-    return info ? { sign: '●', color: info.color, text: info.clinicianLabel } : { text: 'No check-in' }
+    const lines = (i.answers ?? []).map(a => ({ who: a.by === 'parent' ? a.email ?? 'Parent' : 'Clinician', info: answerInfo(a.answer) }))
+    return { text: '', lines }
   }
   // Parents cannot tick a how-to-help line yet; a tick here is the clinician's.
   if (i.kind === 'parent_instruction' && !i.done) return { text: 'No tick' }
@@ -235,10 +220,17 @@ function ItemBox({ title, items, render }: { title: string; items: ActionPlanIte
       {items.map((i, n) => {
         const c = render(i)
         return (
-          <div key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', fontSize: 13.5, borderBottom: n < items.length - 1 ? '1px solid var(--float-surface-sunken)' : 0 }}>
-            <span style={{ width: 18, textAlign: 'center', fontWeight: 800, color: c.color ?? 'var(--float-text-hint)' }}>{c.sign ?? '–'}</span>
+          <div key={i.id} style={{ padding: '7px 0', fontSize: 13.5, borderBottom: n < items.length - 1 ? '1px solid var(--float-surface-sunken)' : 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ width: 18, textAlign: 'center', fontWeight: 800, color: c.color ?? 'var(--float-text-hint)' }}>{c.sign ?? (c.lines?.length ? '' : '–')}</span>
             <span style={{ flex: 1, color: 'var(--float-text)' }}>{i.label}</span>
             <span style={{ fontSize: 12, color: c.color && c.sign !== '✗' ? 'var(--float-text-secondary)' : 'var(--float-text-hint)' }}>{c.text}</span>
+          </div>
+          {c.lines?.map(l => (
+            <div key={l.who} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '3px 0 0 28px', fontSize: 12, color: 'var(--float-text-secondary)' }}>
+              <span>{l.who}</span><b style={{ color: l.info?.color }}>{l.info?.label}</b>
+            </div>
+          ))}
           </div>
         )
       })}
@@ -247,10 +239,10 @@ function ItemBox({ title, items, render }: { title: string; items: ActionPlanIte
 }
 
 /** All plans: the to-dos, parent items and rewards in one table, a column per plan. */
-function AllItems({ plans, checkins, childName }: { plans: ActionPlan[]; checkins: AccommodationCheckin[]; childName: string }) {
-  const groups: { title: string; match: (i: ActionPlanItem) => boolean; render: (i: ActionPlanItem, p: ActionPlan) => Cell }[] = [
+function AllItems({ plans, childName }: { plans: ActionPlan[]; childName: string }) {
+  const groups: { title: string; match: (i: ActionPlanItem) => boolean; render: (i: ActionPlanItem) => Cell }[] = [
     { title: `${childName}'s to-dos`, match: i => i.kind === 'tool' && !i.parent_only, render: i => tickCell(i) },
-    { title: 'Parent', match: i => i.kind === 'accommodation' || i.kind === 'parent_instruction' || (i.kind === 'tool' && !!i.parent_only), render: (i, p) => parentCell(i, p, checkins) },
+    { title: 'Parent', match: i => i.kind === 'accommodation' || i.kind === 'parent_instruction' || (i.kind === 'tool' && !!i.parent_only), render: i => parentCell(i) },
     { title: 'Rewards', match: i => i.kind === 'reward', render: i => tickCell(i, 'Given') },
   ]
   // The same line on several plans is one row: its link, else its wording.
@@ -278,10 +270,12 @@ function AllItems({ plans, checkins, childName }: { plans: ActionPlan[]; checkin
                       <td style={{ ...td, textAlign: 'left', paddingLeft: 20, fontWeight: 600, whiteSpace: 'normal' }}>{first.label}</td>
                       {plans.map(p => {
                         const i = p.items.find(x => keyOf(x) === k)
-                        const c = i ? g.render(i, p) : null
+                        const c = i ? g.render(i) : null
                         return (
                           <td key={p.id} style={{ ...td, borderLeft: divider, color: c?.color ?? 'var(--float-text-hint)', fontWeight: c?.sign ? 700 : 400 }}>
-                            {c ? `${c.sign ?? ''} ${c.text}`.trim() || '–' : '–'}
+                            {c?.lines?.length
+                              ? c.lines.map(l => <div key={l.who} style={{ fontSize: 12 }}><span style={{ color: 'var(--float-text-secondary)', fontWeight: 400 }}>{l.who}</span> <b style={{ color: l.info?.color }}>{l.info?.label}</b></div>)
+                              : c ? `${c.sign ?? ''} ${c.text}`.trim() || '–' : '–'}
                           </td>
                         )
                       })}

@@ -79,6 +79,10 @@ class TickIn(BaseModel):
     done: bool
 
 
+class AnswerIn(BaseModel):
+    answer: Optional[Literal["every_time", "mostly", "not_yet"]] = None  # none takes it back
+
+
 class CheckNoteIn(BaseModel):
     note: Optional[str] = None
 
@@ -152,10 +156,27 @@ async def clinician_tick(
     db: AsyncSession = Depends(get_db),
     item: ActionPlanItem = Depends(get_permitted_action_plan_item),
 ):
-    """Checking in: the clinician ticks any line but an exposure, on a current or closed plan."""
+    """Checking in: the clinician ticks any line but an exposure or an accommodation, on a current or closed plan."""
     svc.tick(item, data.done, "clinician")
     await db.commit()
     return await _one(db, await _plan_of(db, item))
+
+
+@router.put("/action-plan-items/{item_id}/answer")
+async def clinician_answers(
+    data: AnswerIn,
+    context: tuple = Depends(get_practitioner_context),
+    db: AsyncSession = Depends(get_db),
+    item: ActionPlanItem = Depends(get_permitted_action_plan_item),
+):
+    """How it went with an accommodation, at a check-in or in session, on a shared plan."""
+    user, _ = context
+    plan = await _plan_of(db, item)
+    if svc.state_of(plan) not in ("current", "closed"):
+        raise HTTPException(status_code=409, detail="The plan has not started")
+    await svc.answer_accommodation(db, item, data.answer, "clinician", user.id)
+    await db.commit()
+    return await _one(db, plan)
 
 
 @router.put("/action-plan-items/{item_id}/check-note")

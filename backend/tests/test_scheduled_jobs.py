@@ -6,12 +6,14 @@ where they live, and at most one a day. Plan: docs/plans/scheduled-jobs.md
 """
 from datetime import date, datetime, timezone
 
-from app.models.experiment import AccommodationBehavior, AccommodationCheckin, Experiment
-from app.models.patient import PatientProfile
+from sqlalchemy import select
+
+from app.models.experiment import AccommodationBehavior, Experiment
+from app.models.action_plan import ActionPlan, ActionPlanItem
 from app.services import email_service
 from app.services.reminder_jobs import off_token, run_due
 
-from tests.factories import make_org, make_patient, make_plan, make_practitioner, put_on_action_plan
+from tests.factories import make_org, make_patient, make_plan, make_practitioner, put_on_action_plan, answer_for
 from tests.test_role_boundary import _parent_of
 
 UTC = timezone.utc
@@ -150,9 +152,9 @@ async def test_the_parent_is_reminded_on_sunday_evening(db):
     assert sunday_evening.sent == [(parent.id, "parent_checkin")]
 
 
-async def test_only_for_a_shared_plan_running_this_week(db):
-    """A draft, a plan that ended last week and one that starts next week ask the parent nothing."""
-    for start, end, shared in ((7, 14, False), (1, 6, True), (14, 21, True)):
+async def test_only_for_a_shared_plan_the_day_before_its_last(db):
+    """A draft, a plan that has ended, one on its last day, one with longer to run and one not started send nothing."""
+    for start, end, shared in ((7, 14, False), (1, 6, True), (6, 13, True), (7, 15, True), (14, 21, True)):
         org, child, plan = await _child(db)
         parent = await _parent_of(db, org, child)
         parent.timezone = NEW_YORK
@@ -167,9 +169,7 @@ async def test_only_for_a_shared_plan_running_this_week(db):
 
 async def test_not_if_they_already_answered_this_week(db):
     org, plan, parent, focus = await _parent_with_focus(db)
-    db.add(AccommodationCheckin(treatment_plan_id=plan.id, accommodation_id=focus.id,
-                                parent_user_id=parent.id, organization_id=org.id,
-                                week_start=date(2026, 9, 7), answer="mostly"))
+    await answer_for(db, focus, parent, "mostly")
     await db.flush()
 
     out = Outbox()
@@ -182,8 +182,10 @@ async def _second_focus(db, org, plan):
                                   name="Answers for them at the doctor's")
     db.add(other)
     await db.flush()
-    child = await db.get(PatientProfile, plan.patient_id)
-    await _on_plan(db, org, child, other)
+    item = (await db.execute(select(ActionPlanItem).join(ActionPlan, ActionPlan.id == ActionPlanItem.action_plan_id)
+                             .where(ActionPlan.patient_id == plan.patient_id))).scalar_one()
+    db.add(ActionPlanItem(action_plan_id=item.action_plan_id, kind="accommodation", accommodation_behavior_id=other.id))
+    await db.flush()
     return other
 
 
@@ -199,14 +201,37 @@ async def test_two_focuses_still_mean_one_email(db):
 async def test_with_two_focuses_answering_one_is_not_enough(db):
     org, plan, parent, focus = await _parent_with_focus(db)
     await _second_focus(db, org, plan)
-    db.add(AccommodationCheckin(treatment_plan_id=plan.id, accommodation_id=focus.id,
-                                parent_user_id=parent.id, organization_id=org.id,
-                                week_start=date(2026, 9, 7), answer="mostly"))
+    await answer_for(db, focus, parent, "mostly")
     await db.flush()
 
     out = Outbox()
     await run_due(db, at(13, 22, 10), out)
     assert out.sent == [(parent.id, "parent_checkin")]
+
+
+async def test_not_if_the_clinician_answered(db):
+    org, _, _, focus = await _parent_with_focus(db)
+    await answer_for(db, focus, (await make_practitioner(db, org)).user, by="clinician")
+
+    out = Outbox()
+    await run_due(db, at(13, 22, 10), out)
+    assert out.sent == []
+
+
+async def test_not_once_the_next_plan_has_replaced_it(db):
+    """Sharing the next plan ends this one that day; the parent's app shows the new one."""
+    org, child, plan = await _child(db)
+    parent = await _parent_of(db, org, child)
+    parent.timezone = NEW_YORK
+    acc = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id, name="Texts the teacher")
+    db.add(acc)
+    await db.flush()
+    await _on_plan(db, org, child, acc, 7, 14)
+    await _on_plan(db, org, child, acc, 13, 20)
+
+    out = Outbox()
+    await run_due(db, at(13, 22, 10), out)
+    assert out.sent == []
 
 
 async def test_not_after_8pm_on_sunday_either(db):
@@ -345,9 +370,7 @@ async def test_on_sunday_with_the_check_in_answered_the_heads_up_goes(db):
     db.add(_exposure(org, child, at(13, 18)))
     focus = (await db.execute(__import__("sqlalchemy").select(AccommodationBehavior).where(
         AccommodationBehavior.treatment_plan_id == plan.id))).scalar_one()
-    db.add(AccommodationCheckin(treatment_plan_id=plan.id, accommodation_id=focus.id,
-                                parent_user_id=parent.id, organization_id=org.id,
-                                week_start=date(2026, 9, 7), answer="every_time"))
+    await answer_for(db, focus, parent, "every_time")
     await db.flush()
 
     out = Outbox()

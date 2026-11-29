@@ -95,3 +95,30 @@ class ActionPlanItem(Base):
     check_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sql("now()"))
 
+
+
+class AccommodationAnswer(Base):
+    """How it went with an accommodation over an action plan. Each parent has their own answer; the
+    clinician's (one per line, whoever entered it) is kept beside them.
+    Peter, 2026-11-29. docs/plans/accommodation-check-off.md"""
+
+    __tablename__ = "accommodation_answers"
+    __table_args__ = (
+        CheckConstraint("answered_by IN ('parent', 'clinician')", name="ck_accommodation_answers_by"),
+        CheckConstraint("answer IN ('every_time', 'mostly', 'not_yet')", name="ck_accommodation_answers_answer"),
+        Index("uq_accommodation_answer_parent", "action_plan_item_id", "user_id", unique=True,
+              postgresql_where=sql("answered_by = 'parent'")),
+        Index("uq_accommodation_answer_clinician", "action_plan_item_id", unique=True,
+              postgresql_where=sql("answered_by = 'clinician'")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True, default=uuid.uuid4, server_default=sql("gen_random_uuid()")
+    )
+    action_plan_item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("action_plan_items.id", ondelete="CASCADE"), nullable=False
+    )
+    answered_by: Mapped[str] = mapped_column(String, nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    answer: Mapped[str] = mapped_column(String, nullable=False)
+    answered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sql("now()"))

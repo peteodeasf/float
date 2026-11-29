@@ -2,7 +2,7 @@
 
 Every 15 minutes: remind children of today's exposures at the time they picked, give their parent
 a heads-up that morning (only when the clinician shares the child's progress with them), remind
-parents on Sunday evening to answer the weekly check-in, and ask a parent keeping the monitoring
+parents the evening before an action plan's last day to say how it went, and ask a parent keeping the monitoring
 diary each evening of that week whether anything came up. Missed exposures are no longer noted here:
 the clinician's screens work them out from the records (app/services/attention_service.py). Nothing before 8am
 or after 8pm where the person lives, at most one reminder a day each, and never the same reminder
@@ -20,19 +20,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models.experiment import AccommodationCheckin, Experiment
+from app.models.action_plan import ActionPlan
+from app.models.experiment import Experiment
 from app.models.monitoring import MonitoringEntry, MonitoringForm
 from app.models.patient import ParentPatientLink, PatientProfile, PractitionerProfile
 from app.models.reminder import ReminderSent
 from app.models.treatment import TreatmentPlan
 from app.models.user import User
 from app.services import email_service
-from app.services.action_plan_service import accommodations_this_week
+from app.services.action_plan_service import current_for_family, unanswered_accommodations
 
 logger = logging.getLogger(__name__)
 
 WAKING_START, WAKING_END = 8, 20  # 8am up to 8pm, where they live
-CHECKIN_FROM_HOUR = 18            # Sunday from 6pm
+CHECKIN_FROM_HOUR = 18            # the day before the action plan's last, from 6pm
 MONITORING_FROM_HOUR = 19         # each evening of the monitoring week, from 7pm
 MONITORING_DAYS = 7
 
@@ -60,9 +61,9 @@ CONTENT = {
         path="/parent/home",
     ),
     KIND_PARENT_CHECKIN: dict(
-        subject="Your weekly check-in is ready",
-        heading="How did this week go?",
-        body="There's one question waiting for you in Float about this week.",
+        subject="Your action plan ends tomorrow",
+        heading="How did it go?",
+        body="There's a question waiting for you in Float about your action plan.",
         cta="Open Float",
         path="/parent/home",
     ),
@@ -205,23 +206,14 @@ async def child_exposure_reminders(db: AsyncSession, now_utc: datetime, send: Se
     return sent
 
 
-async def _checkin_pending(db: AsyncSession, parent_id: uuid.UUID, patient_ids: set, today: date) -> bool:
-    """An accommodation on one of these children's action plans this week, not answered yet."""
-    week_start = today - timedelta(days=today.weekday())  # Monday, as the parent app has it
-    for patient_id in patient_ids:
-        asked = await accommodations_this_week(db, patient_id, today)
-        if not asked:
-            continue
-        answered = set((await db.execute(
-            select(AccommodationCheckin.accommodation_id).where(
-                AccommodationCheckin.parent_user_id == parent_id,
-                AccommodationCheckin.accommodation_id.in_(asked),
-                AccommodationCheckin.week_start == week_start,
-            )
-        )).scalars().all())
-        if asked - answered:
-            return True
-    return False
+async def _answers_due(db: AsyncSession, parent_id: uuid.UUID, patient_id: uuid.UUID, today: date) -> ActionPlan | None:
+    """The plan in the parent's app, when tomorrow is its last day and they have an accommodation on it
+    with no answer from them or the clinician. Not the last day itself: that is usually the session,
+    where the next plan replaces this one. docs/plans/accommodation-check-off.md"""
+    plan = await current_for_family(db, patient_id, today)
+    if plan is None or plan.ends_on != today + timedelta(days=1):
+        return None
+    return plan if await unanswered_accommodations(db, plan, parent_id) else None
 
 
 async def parent_exposure_reminders(db: AsyncSession, now_utc: datetime, send: Send) -> int:
@@ -229,7 +221,7 @@ async def parent_exposure_reminders(db: AsyncSession, now_utc: datetime, send: S
     ready. Only when the clinician has switched on "Parents can see the child's progress" — without
     it the parent is not told about the child's exposures at all (Peter, 2026-09-10).
 
-    On a Sunday the weekly check-in, if still to answer, gets the day's one reminder instead.
+    The day before an action plan's last day its answers, if still to give, get the day's one reminder instead.
     """
     rows = (await db.execute(
         select(Experiment, User, PatientProfile.id)
@@ -263,7 +255,7 @@ async def parent_exposure_reminders(db: AsyncSession, now_utc: datetime, send: S
             continue
         if not any(e.scheduled_date.astimezone(local.tzinfo).date() == local.date() for e in exps):
             continue
-        if local.weekday() == 6 and await _checkin_pending(db, user.id, patient_ids, local.date()):
+        if any([await _answers_due(db, user.id, pid, local.date()) for pid in patient_ids]):
             continue
         if await _remind(db, user, KIND_PARENT_EXPOSURE, local.date().isoformat(), local.date(), send):
             sent += 1
@@ -271,8 +263,8 @@ async def parent_exposure_reminders(db: AsyncSession, now_utc: datetime, send: S
 
 
 async def parent_checkin_reminders(db: AsyncSession, now_utc: datetime, send: Send) -> int:
-    """Sunday evening, where they live: a parent with an accommodation on the action plan this week
-    who has not answered for it."""
+    """The evening before an action plan's last day, where they live: a parent who has not said how it went with an
+    accommodation on it."""
     rows = (await db.execute(
         select(User, PatientProfile.id)
         .join(ParentPatientLink, ParentPatientLink.parent_user_id == User.id)
@@ -288,12 +280,10 @@ async def parent_checkin_reminders(db: AsyncSession, now_utc: datetime, send: Se
     sent = 0
     for user, patient_id in rows:
         local = local_time(now_utc, user.timezone)
-        if local is None or local.weekday() != 6 or local.hour < CHECKIN_FROM_HOUR or not _waking(local):
+        if local is None or local.hour < CHECKIN_FROM_HOUR or not _waking(local):
             continue
-        if not await _checkin_pending(db, user.id, {patient_id}, local.date()):
-            continue
-        week_start = local.date() - timedelta(days=local.weekday())
-        if await _remind(db, user, KIND_PARENT_CHECKIN, week_start.isoformat(), local.date(), send):
+        plan = await _answers_due(db, user.id, patient_id, local.date())
+        if plan and await _remind(db, user, KIND_PARENT_CHECKIN, f"{plan.id}:{plan.ends_on}", local.date(), send):
             sent += 1
     return sent
 

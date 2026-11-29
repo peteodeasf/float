@@ -28,8 +28,8 @@ const eyebrow: React.CSSProperties = {
   fontSize: 10.5, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--float-text-secondary)',
 }
 
-export function ProgressTab({ patientId, planId, childName, experiments }: {
-  patientId: string; planId: string | null; childName: string; experiments: PlannedExperiment[]
+export function ProgressTab({ patientId, childName, experiments }: {
+  patientId: string; childName: string; experiments: PlannedExperiment[]
 }) {
   const [metric, setMetric] = useState<'belief' | 'fear'>('belief')
 
@@ -97,5 +97,5 @@ export function ProgressTab({ patientId, planId, childName, experiments }: {
   </div>
   )
 
-  return <PlanProgress patientId={patientId} planId={planId} childName={childName} experiments={experiments} graph={graph} />
+  return <PlanProgress patientId={patientId} childName={childName} experiments={experiments} graph={graph} />
 }

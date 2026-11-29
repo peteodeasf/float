@@ -12,6 +12,13 @@ vi.mock('../../api/parent', async importOriginal => ({
   createAccommodationNote: api.createAccommodationNote,
 }))
 
+const answers = vi.hoisted(() => ({ parentAnswer: vi.fn() }))
+vi.mock('../../api/action_plans', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../api/action_plans')>()),
+  parentAnswer: answers.parentAnswer,
+}))
+
+import ParentActionPlanCard from '../../components/parent/ParentActionPlanCard'
 import ParentHomePage from './ParentHomePage'
 
 const EXPOSURE = {
@@ -20,9 +27,9 @@ const EXPOSURE = {
   scheduled_time_bucket: 'afternoon', status: 'committed',
 }
 const ACCS = [
-  { id: 'a1', name: "I tell him he doesn't have to go", trigger_situation_id: 's1', fear_min: 6, fear_max: 8, this_week: true, display_order: 0 },
-  { id: 'a2', name: 'I stay right next to him', trigger_situation_id: 's1', fear_min: 4, fear_max: 6, this_week: false, display_order: 1 },
-  { id: 'a3', name: 'Something in another situation', trigger_situation_id: 's2', fear_min: 3, fear_max: 3, this_week: false, display_order: 0 },
+  { id: 'a1', name: "I tell him he doesn't have to go", trigger_situation_id: 's1', fear_min: 6, fear_max: 8, display_order: 0 },
+  { id: 'a2', name: 'I stay right next to him', trigger_situation_id: 's1', fear_min: 4, fear_max: 6, display_order: 1 },
+  { id: 'a3', name: 'Something in another situation', trigger_situation_id: 's2', fear_min: 3, fear_max: 3, display_order: 0 },
 ]
 
 function open({ shared = true, exposures = [EXPOSURE], accommodations = ACCS }: {
@@ -44,6 +51,27 @@ beforeEach(() => {
   api.createAccommodationNote.mockReset().mockResolvedValue({})
 })
 
+const plan = (answer: string | null) => ({
+  id: 'pl', patient_id: 'p', session_number: 1, starts_on: '2026-11-26', ends_on: '2026-12-03', state: 'current', done_count: 0,
+  items: [{ id: 'i1', kind: 'accommodation', label: 'Lies down with him', note: null, reward_for: null, done: !!answer, done_by: null, done_at: null, answer }],
+})
+
+describe('the action plan on Home', () => {
+  it('asks how it went with each accommodation, in words a parent will choose', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
+    qc.setQueryData(['parent-action-plan'], plan(null))
+    answers.parentAnswer.mockReset().mockImplementation(async (_: string, a: string | null) => plan(a))
+    render(<QueryClientProvider client={qc}><ParentActionPlanCard childName="Leo" /></QueryClientProvider>)
+    expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Every time', 'Mostly', 'Not yet'])
+    fireEvent.click(screen.getByRole('button', { name: 'Mostly' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mostly' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(answers.parentAnswer).toHaveBeenCalledWith('i1', 'mostly')
+    // Pressing it again takes the answer back.
+    fireEvent.click(screen.getByRole('button', { name: 'Mostly' }))
+    await waitFor(() => expect(answers.parentAnswer).toHaveBeenLastCalledWith('i1', null))
+  })
+})
+
 describe('the parent home, reoriented around the child', () => {
   it("shows the child's exposure with its situation's accommodations, hardest first", () => {
     open()
@@ -62,9 +90,9 @@ describe('the parent home, reoriented around the child', () => {
     expect(screen.getByText('4–6')).toBeInTheDocument()
   })
 
-  it('has no weekly check-in and no experiments on Home', () => {
+  it('asks nothing and has no experiments on Home without an action plan', () => {
     open()
-    expect(screen.queryByText('This week, did you hold the line?')).not.toBeInTheDocument()
+    expect(screen.queryByText('Did you hold the line?')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Plan an experiment' })).not.toBeInTheDocument()
   })
 
