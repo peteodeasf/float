@@ -19,24 +19,6 @@ export interface Accommodation {
   created_at: string
 }
 
-/** The parent's weekly answer about an accommodation on the action plan. docs/plans/weekly-checkin.md */
-export interface AccommodationCheckin {
-  id: string
-  accommodation_id: string
-  accommodation_name: string | null
-  parent_email: string | null
-  week_start: string
-  answer: string
-  updated_at: string | null
-}
-
-export const listAccommodationCheckins = async (
-  planId: string
-): Promise<AccommodationCheckin[]> => {
-  const res = await apiClient.get(`/plans/${planId}/accommodations/checkins`)
-  return res.data
-}
-
 /** A parent's free-text "how did it go?" note, read by the clinician. */
 export interface AccommodationNote {
   id: string

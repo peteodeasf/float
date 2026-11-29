@@ -2,7 +2,8 @@
 
 A plan runs from its start date to its end date. It is saved whole (the edit view's Save). It is
 a draft, which the family never sees, until it is shared; from then on the family sees each save
-straight away. A draft can hold anything; sharing checks every line (docs/plans/action-plan-drafts.md). Each line can be ticked, by the clinician or, for tools,
+straight away. A draft can hold anything; sharing checks every line (docs/plans/action-plan-drafts.md). Each line but an accommodation, which is answered
+(docs/plans/accommodation-check-off.md), can be ticked, by the clinician or, for tools,
 strategies and rewards, by the child or parent in their app; an exposure counts as done once the
 child (or the clinician) has recorded it. Check-in notes are the clinician's alone.
 Peter, 2026-11-27. docs/plans/action-plans-build.md
@@ -11,14 +12,16 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, func, or_, delete
+from sqlalchemy import select, func, or_, delete, literal_column
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.behavior_types import LADDER_TYPES
-from app.models.action_plan import ActionPlan, ActionPlanItem, CHILD_KINDS, ITEM_KINDS
+from app.models.action_plan import AccommodationAnswer, ActionPlan, ActionPlanItem, CHILD_KINDS, ITEM_KINDS
 from app.models.tool import Tool, ToolExample
 from app.models.experiment import AccommodationBehavior, Experiment
 from app.models.treatment import AvoidanceBehavior, TreatmentPlan, TriggerSituation
+from app.models.user import User
 
 # A set-up exposure the child hasn't done yet.
 PENDING_EXPERIMENT = ("planned", "committed")
@@ -110,7 +113,8 @@ def _recording_out(e: Experiment) -> dict:
     }
 
 
-def _item_out(i: ActionPlanItem, rungs, accs, tools, examples, recordings, *, audience: str) -> dict:
+def _item_out(i: ActionPlanItem, rungs, accs, tools, examples, recordings, *, audience: str,
+              answers: list | None = None) -> dict:
     """The line as shown. `label` is what to print; the links stay for the clinician's app."""
     rung = rungs.get(i.avoidance_behavior_id)
     tool = tools.get(i.tool_id)
@@ -142,6 +146,19 @@ def _item_out(i: ActionPlanItem, rungs, accs, tools, examples, recordings, *, au
         "done_by": i.done_by if i.kind != "exposure" else None,
         "done_at": i.done_at.isoformat() if i.done_at and i.kind != "exposure" else None,
     }
+    if i.kind == "accommodation":
+        # Done once someone has answered, whatever the answer. A parent's list holds only their own.
+        answers = answers or []
+        out["done"], out["done_by"], out["done_at"] = bool(answers), None, None
+        if audience == "parent":
+            out["answer"] = answers[0][0].answer if answers else None
+        elif audience == "clinician":
+            out["answers"] = [{
+                "by": a.answered_by,
+                "email": email if a.answered_by == "parent" else None,
+                "answer": a.answer,
+                "answered_at": a.answered_at.isoformat() if a.answered_at else None,
+            } for a, email in answers]
     if audience == "child":
         return out
     out.update({
@@ -175,12 +192,33 @@ def _plan_out(p: ActionPlan, items: list[dict]) -> dict:
     }
 
 
-async def plans_out(db: AsyncSession, plans: list[ActionPlan], *, audience: str = "clinician") -> list[dict]:
+async def _answers(db: AsyncSession, item_ids: list, audience: str, parent_id: uuid.UUID | None) -> dict:
+    """Each line's answers with who gave them, parents first. A parent gets only their own; the child
+    gets none."""
+    if not item_ids or audience == "child":
+        return {}
+    q = (select(AccommodationAnswer, User.email)
+         .join(User, User.id == AccommodationAnswer.user_id)
+         .where(AccommodationAnswer.action_plan_item_id.in_(item_ids))
+         .order_by(AccommodationAnswer.answered_by.desc(), User.email)
+        .execution_options(populate_existing=True))
+    if audience == "parent":
+        q = q.where(AccommodationAnswer.answered_by == "parent", AccommodationAnswer.user_id == parent_id)
+    out: dict[uuid.UUID, list] = {}
+    for a, email in (await db.execute(q)).all():
+        out.setdefault(a.action_plan_item_id, []).append((a, email))
+    return out
+
+
+async def plans_out(db: AsyncSession, plans: list[ActionPlan], *, audience: str = "clinician",
+                    parent_id: uuid.UUID | None = None) -> list[dict]:
     """audience: clinician (everything, check-in notes and recordings included), parent (every line,
-    no check-in notes), child (their own lines and shared parent instructions)."""
+    no check-in notes, and only parent_id's own answers), child (their own lines and shared parent instructions)."""
     by_plan = await items_of(db, [p.id for p in plans])
     rungs, accs, tools, examples = await _names(db, [i for its in by_plan.values() for i in its])
     recordings = await _recordings(db, plans)
+    answers = await _answers(db, [i.id for its in by_plan.values() for i in its if i.kind == "accommodation"],
+                             audience, parent_id)
     out = []
     for p in plans:
         its = by_plan[p.id]
@@ -188,7 +226,8 @@ async def plans_out(db: AsyncSession, plans: list[ActionPlan], *, audience: str 
             its = [i for i in its if (i.kind in CHILD_KINDS and not (i.kind == "tool" and i.parent_only))
                    or (i.kind == "parent_instruction" and i.share_with_child)]
         rendered = [
-            _item_out(i, rungs, accs, tools, examples, recordings.get((p.id, i.avoidance_behavior_id), []), audience=audience)
+            _item_out(i, rungs, accs, tools, examples, recordings.get((p.id, i.avoidance_behavior_id), []), audience=audience,
+                      answers=answers.get(i.id))
             for i in its
         ]
         if audience == "clinician":
@@ -216,9 +255,9 @@ async def list_for_patient(db: AsyncSession, patient_id: uuid.UUID, org_id: uuid
     )).scalars().all())
 
 
-async def current_for_family(db: AsyncSession, patient_id: uuid.UUID) -> ActionPlan | None:
+async def current_for_family(db: AsyncSession, patient_id: uuid.UUID, today: date | None = None) -> ActionPlan | None:
     """The plan running today, else the most recent one that has started."""
-    today = date.today()
+    today = today or date.today()
     return (await db.execute(
         select(ActionPlan)
         .where(ActionPlan.patient_id == patient_id, ActionPlan.session_date <= today,
@@ -228,22 +267,23 @@ async def current_for_family(db: AsyncSession, patient_id: uuid.UUID) -> ActionP
     )).scalar_one_or_none()
 
 
-async def accommodations_this_week(db: AsyncSession, patient_id: uuid.UUID, today: date) -> set[uuid.UUID]:
-    """The accommodations the parent is asked about this week: on a shared plan that has started by
-    today and runs past this week's Monday (sharing a new plan on Monday ends the old one that day),
-    and on the open treatment plan. `today` is the date where the parent lives.
-    docs/plans/accommodations-through-action-plan.md"""
-    monday = today - timedelta(days=today.weekday())
-    return set((await db.execute(
-        select(ActionPlanItem.accommodation_behavior_id)
-        .join(ActionPlan, ActionPlan.id == ActionPlanItem.action_plan_id)
+async def unanswered_accommodations(db: AsyncSession, plan: ActionPlan, parent_id: uuid.UUID) -> list[tuple[ActionPlanItem, str]]:
+    """The plan's accommodations, on the open treatment plan, with no answer from this parent and none
+    from the clinician. docs/plans/accommodation-check-off.md"""
+    return list((await db.execute(
+        select(ActionPlanItem, AccommodationBehavior.name)
         .join(AccommodationBehavior, AccommodationBehavior.id == ActionPlanItem.accommodation_behavior_id)
         .join(TreatmentPlan, TreatmentPlan.id == AccommodationBehavior.treatment_plan_id)
-        .where(ActionPlan.patient_id == patient_id, ActionPlan.published_at.is_not(None),
-               ActionPlan.session_date <= today, ActionPlan.ends_on > monday,
-               TreatmentPlan.status.in_(["setup", "active"]),
-               ActionPlanItem.kind == "accommodation")
-    )).scalars().all())
+        .where(
+            ActionPlanItem.action_plan_id == plan.id,
+            ActionPlanItem.kind == "accommodation",
+            TreatmentPlan.status.in_(["setup", "active"]),
+            ~select(AccommodationAnswer.id).where(
+                AccommodationAnswer.action_plan_item_id == ActionPlanItem.id,
+                or_(AccommodationAnswer.answered_by == "clinician", AccommodationAnswer.user_id == parent_id),
+            ).exists(),
+        ).order_by(ActionPlanItem.position, ActionPlanItem.created_at)
+    )).tuples().all())
 
 
 # ── Saving a plan whole ──────────────────────────────────────────────────────
@@ -348,6 +388,10 @@ async def _apply_items(db: AsyncSession, plan: ActionPlan, items: list[dict], *,
             db.add(row)
         else:
             keep.add(row.id)
+            # Moved to another accommodation: the answers were about the old one.
+            if kind == "accommodation" and str(row.accommodation_behavior_id) != str(data.get("accommodation_behavior_id")):
+                await db.execute(delete(AccommodationAnswer).where(AccommodationAnswer.action_plan_item_id == row.id))
+                row.created_at = datetime.now(timezone.utc)
         row.position = pos
         row.avoidance_behavior_id = data.get("avoidance_behavior_id") if kind == "exposure" else None
         row.accommodation_behavior_id = data.get("accommodation_behavior_id") if kind == "accommodation" else None
@@ -461,5 +505,27 @@ def tick(item: ActionPlanItem, done: bool, by: str) -> None:
     """by: clinician, child or parent. An exposure is done by recording it, not by a tick."""
     if item.kind == "exposure":
         raise HTTPException(status_code=422, detail="Record the exposure instead")
+    if item.kind == "accommodation":
+        raise HTTPException(status_code=422, detail="Answer how it went instead")
     item.done_at = datetime.now(timezone.utc) if done else None
     item.done_by = by if done else None
+
+
+async def answer_accommodation(db: AsyncSession, item: ActionPlanItem, answer: str | None, by: str, user_id: uuid.UUID) -> None:
+    """by: parent or clinician. A parent changes only their own answer; the clinicians share one. No
+    answer takes it back."""
+    if item.kind != "accommodation":
+        raise HTTPException(status_code=422, detail="Only an accommodation is answered")
+    mine = [AccommodationAnswer.action_plan_item_id == item.id, AccommodationAnswer.answered_by == by]
+    if by == "parent":
+        mine.append(AccommodationAnswer.user_id == user_id)
+    if answer is None:
+        await db.execute(delete(AccommodationAnswer).where(*mine))
+        return
+    values = {"user_id": user_id, "answer": answer, "answered_at": datetime.now(timezone.utc)}
+    key = ["action_plan_item_id", "user_id"] if by == "parent" else ["action_plan_item_id"]
+    await db.execute(
+        insert(AccommodationAnswer)
+        .values(action_plan_item_id=item.id, answered_by=by, **values)
+        .on_conflict_do_update(index_elements=key, index_where=AccommodationAnswer.answered_by == literal_column(f"'{by}'"), set_=values)
+    )

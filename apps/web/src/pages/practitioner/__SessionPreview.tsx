@@ -25,7 +25,7 @@ const LIST_ROW = (name: string, attention: Patient['attention'], phase = 'In tre
 const LIST_ROWS: Patient[] = [
   LIST_ROW('Sam Rivera', [
     { kind: 'overdue', tone: 'problem', text: '1 exposure passed with nothing recorded', items: [] },
-    { kind: 'checkin_missed', tone: 'problem', text: 'No weekly check-in from the parent last week', items: [] },
+    { kind: 'checkin_missed', tone: 'problem', text: 'No answer from the parent on the last action plan: “Lies down with them at bedtime”', items: [] },
     { kind: 'parent_named', tone: 'new', text: 'The parent named 1 accommodation: see the suggestions', items: [] },
   ]),
   LIST_ROW('Maya Chen', [
@@ -102,11 +102,6 @@ export default function SessionPreview() {
       acc('c1', 'Answers for them at the doctor’s', 3, 0),
       acc('c2', 'Lies down with them at bedtime', 6, 1),
       acc('c3', 'Texts them every hour at a sleepover', 8, 2),
-    ])
-    qc.setQueryData(['accommodation-checkins', 'p1'], [
-      { id: 'k1', accommodation_id: 'c2', accommodation_name: 'Lies down with them at bedtime', parent_email: 'dana@example.com', week_start: '2026-09-07', answer: 'mostly', updated_at: null },
-      { id: 'k2', accommodation_id: 'c2', accommodation_name: 'Lies down with them at bedtime', parent_email: 'dana@example.com', week_start: '2026-08-31', answer: 'gave_in', updated_at: null },
-      { id: 'k3', accommodation_id: 'c1', accommodation_name: 'Answers for them at the doctor’s', parent_email: 'dana@example.com', week_start: '2026-08-24', answer: 'every_time', updated_at: null },
     ])
     qc.setQueryData(['insights', 'pt1', 'accommodation'], [
       { id: 'n1', kind: 'accommodation', name: 'Sits outside the door until they fall asleep', evidence_count: 0, sources: ['parent'], added: false, parent_name: 'Sleepovers at a friend’s house', parent_estimate_min: 6, parent_estimate_max: 8, still_does: true, named_by_parent: true },

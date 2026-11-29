@@ -1,5 +1,6 @@
 // Action plans. docs/plans/action-plans-build.md
 import { apiClient, teenApiClient, parentApiClient } from './client'
+import type { AccommodationAnswer } from '../lib/accommodationAnswers'
 
 export type ItemKind = 'exposure' | 'tool' | 'accommodation' | 'parent_instruction' | 'reward'
 /** draft: not shared with the family yet. docs/plans/action-plan-drafts.md */
@@ -44,7 +45,11 @@ export interface ActionPlanItem {
   tool_example_id?: string | null
   parent_only?: boolean
   share_with_child?: boolean
+  /** An accommodation, in the parent's app: their own answer. */
+  answer?: AccommodationAnswer | null
   // The clinician's only.
+  /** An accommodation: each parent's answer, and the clinician's. */
+  answers?: { by: 'parent' | 'clinician'; email: string | null; answer: AccommodationAnswer; answered_at: string | null }[]
   check_note?: string | null
   recordings?: Recording[]
 }
@@ -110,6 +115,10 @@ export const shareActionPlan = async (planId: string): Promise<ActionPlan> =>
 export const tickItem = async (itemId: string, done: boolean): Promise<ActionPlan> =>
   (await apiClient.put(`/action-plan-items/${itemId}/tick`, { done })).data
 
+/** How it went with an accommodation, typed by the clinician. Null takes it back. */
+export const answerAccommodation = async (itemId: string, answer: AccommodationAnswer | null): Promise<ActionPlan> =>
+  (await apiClient.put(`/action-plan-items/${itemId}/answer`, { answer })).data
+
 /** A check-in note: the clinician's alone. */
 export const setCheckNote = async (itemId: string, note: string): Promise<ActionPlan> =>
   (await apiClient.put(`/action-plan-items/${itemId}/check-note`, { note })).data
@@ -131,3 +140,11 @@ export const getParentActionPlan = async (): Promise<ActionPlan | null> =>
 /** A tool, strategy or reward. On a reward: it was given. */
 export const parentTick = async (itemId: string, done: boolean): Promise<ActionPlan> =>
   (await parentApiClient.put(`/parent/action-plan-items/${itemId}/tick`, { done })).data
+
+/** The parent's own answer about an accommodation. Null takes it back. */
+export const parentAnswer = async (itemId: string, answer: AccommodationAnswer | null): Promise<ActionPlan> =>
+  (await parentApiClient.put(`/parent/action-plan-items/${itemId}/answer`, { answer })).data
+
+/** All the parent's own answers, on every plan. */
+export const getMyAnswers = async (): Promise<AccommodationAnswer[]> =>
+  (await parentApiClient.get('/parent/accommodation-answers')).data

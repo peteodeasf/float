@@ -1,6 +1,6 @@
 // Local design preview for the parent app — `/__parent-progress-preview`, dev builds only (see
 // main.tsx). The Progress tab by default; `?off=1` before the clinician has shared anything;
-// `?home=1` for the home with this week's check-in; `?conversation=1` for going through their
+// `?home=1` for the home; `?conversation=1` for going through their
 // accommodations.
 //
 // Seeds the react-query cache so it renders without signing in; nothing is saved.
@@ -19,13 +19,12 @@ export default function ParentProgressPreview() {
     qc.setDefaultOptions({ queries: { staleTime: Infinity, retry: false } })
     qc.setQueryData(['parent-me'], { patient_name: 'Sam Rivera' })
     const off = new URLSearchParams(window.location.search).has('off')
-    // The home: this week's focus and its check-in, not yet answered. Nothing is saved from here —
+    // The home. Nothing is saved from here —
     // answering would try to reach the server without a sign-in.
     qc.setQueryData(['parent-upcoming'], [])
-    qc.setQueryData(['parent-checkins'], [])
     qc.setQueryData(['parent-accommodations'], [
-      { id: 'c2', name: 'Lies down with them at bedtime', description: null, trigger_situation_id: null, distress_min: 6, distress_max: 6, display_order: 0, this_week: true },
-      { id: 'c3', name: 'Texts them every hour at a sleepover', description: null, trigger_situation_id: null, distress_min: 8, distress_max: 8, display_order: 1, this_week: true },
+      { id: 'c2', name: 'Lies down with them at bedtime', description: null, trigger_situation_id: null, distress_min: 6, distress_max: 6, display_order: 0 },
+      { id: 'c3', name: 'Texts them every hour at a sleepover', description: null, trigger_situation_id: null, distress_min: 8, distress_max: 8, display_order: 1 },
     ])
     qc.setQueryData(['parent-conversation'], {
       child_name: 'Sam',

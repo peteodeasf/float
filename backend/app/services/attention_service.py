@@ -2,8 +2,8 @@
 
 The patient list and the patient page both show these, so the two cannot disagree. Two kinds: a
 problem to follow up, and something new to look at. Peter, 2026-09-11, chose the reasons: the three
-the list already had, a missed weekly check-in, an exposure marked too hard, and the new things. Not
-"Gave in" on the check-in (he is still unsure about it) and not unanswered messages.
+the list already had, an action plan not answered, an exposure marked too hard, and the new things. Not
+"Not yet" as an answer (Peter is unsure about it) and not unanswered messages.
 docs/plans/clinician-notifications.md
 """
 from datetime import datetime, time, timedelta, timezone
@@ -11,13 +11,15 @@ from datetime import datetime, time, timedelta, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.action_plan import ActionPlan, ActionPlanItem
-from app.models.experiment import AccommodationBehavior, AccommodationCheckin, Experiment
+from app.models.action_plan import ActionPlan
+from app.models.experiment import Experiment
 from app.models.insight import KIND_ACCOMMODATION, SOURCE_PARENT, PatientInsight
 from app.models.monitoring import MonitoringEntry, MonitoringForm
 from app.models.patient import ParentPatientLink, PatientProfile
 from app.models.treatment import AvoidanceBehavior, TreatmentPlan
 from app.models.user import User
+from app.services.action_plan_service import unanswered_accommodations
+from app.services.reminder_jobs import local_time
 
 PROBLEM = "problem"
 NEW = "new"
@@ -100,59 +102,38 @@ async def attention_for(db: AsyncSession, patient: PatientProfile, now: datetime
         if entries < 3:
             problems.append(_reason("monitoring", PROBLEM, f"Monitoring form sent; {entries} of 3 entries back"))
 
-    # The parent did not answer the weekly check-in last week, for an accommodation on the action
-    # plan. Only when a parent is linked and the plan was shared and running when last week began.
-    # docs/plans/accommodations-through-action-plan.md
-    if plan is not None:
-        this_monday = today_start.date() - timedelta(days=today_start.weekday())
-        last_monday = this_monday - timedelta(days=7)
-        last_monday_start = datetime.combine(last_monday, time.min, tzinfo=timezone.utc)
-        due = (await db.execute(
-            select(AccommodationBehavior).where(
-                AccommodationBehavior.treatment_plan_id == plan.id,
-                AccommodationBehavior.id.in_(
-                    select(ActionPlanItem.accommodation_behavior_id)
-                    .join(ActionPlan, ActionPlan.id == ActionPlanItem.action_plan_id)
-                    .where(
-                        ActionPlan.patient_id == patient.id,
-                        ActionPlanItem.kind == "accommodation",
-                        ActionPlan.published_at < last_monday_start,
-                        ActionPlan.session_date <= last_monday,
-                        ActionPlan.ends_on > last_monday,
-                        # Added to the plan later in the week, the parent was not asked for all of it.
-                        ActionPlanItem.created_at < last_monday_start,
-                    )
-                ),
-            ).order_by(AccommodationBehavior.display_order)
-        )).scalars().all()
+    # A parent did not say how it went with an accommodation on the last action plan to end, and the
+    # clinician has not either. A line the parent only got on the
+    # plan's last day (added or shared then) is not counted.
+    # docs/plans/accommodation-check-off.md
+    parents = (await db.execute(
+        select(User)
+        .join(ParentPatientLink, ParentPatientLink.parent_user_id == User.id)
+        .where(ParentPatientLink.patient_id == patient.id)
+        .order_by(ParentPatientLink.created_at)
+    )).scalars().all()
+    # The plan's last day has to be over where the parents live, not in UTC.
+    now = datetime.now(timezone.utc)
+    today = min([(local_time(now, u.timezone) or now).date() for u in parents], default=now.date())
+    ended = (await db.execute(
+        select(ActionPlan).where(
+            ActionPlan.patient_id == patient.id, ActionPlan.published_at.is_not(None),
+            ActionPlan.ends_on < today,
+        ).order_by(ActionPlan.ends_on.desc(), ActionPlan.session_date.desc()).limit(1)
+    )).scalar_one_or_none()
+    if ended is not None:
         # Every parent answers for themselves. Peter, 2026-09-15: a parent who never answers should
-        # be visible, so one parent answering no longer settles the week for the family.
-        # docs/plans/two-parent-accounts.md
-        parents = (await db.execute(
-            select(ParentPatientLink.parent_user_id, User.email)
-            .join(User, User.id == ParentPatientLink.parent_user_id)
-            .where(ParentPatientLink.patient_id == patient.id)
-            .order_by(ParentPatientLink.created_at)
-        )).all()
-        if due and parents:
-            answered = set((await db.execute(
-                select(AccommodationCheckin.accommodation_id, AccommodationCheckin.parent_user_id)
-                .where(
-                    AccommodationCheckin.treatment_plan_id == plan.id,
-                    AccommodationCheckin.week_start == last_monday,
-                )
-            )).all())
-            for parent_id, email in parents:
-                missed = [f.name for f in due if (f.id, parent_id) not in answered]
-                if not missed:
-                    continue
+        # be visible. docs/plans/two-parent-accounts.md
+        last_day = datetime.combine(ended.ends_on, time.min, tzinfo=timezone.utc)
+        for parent in parents:
+            missed = [name for item, name in await unanswered_accommodations(db, ended, parent.id)
+                      if max(item.created_at, ended.published_at) < last_day]
+            if missed:
                 # One parent is "the parent"; with two, say which one.
-                who = "the parent" if len(parents) == 1 else email
-                text = f"No weekly check-in from {who} last week"
-                # With one accommodation there is nothing to name; with more, say which were missed.
-                if len(due) > 1:
-                    text += " on " + ", ".join(f"“{name}”" for name in missed)
-                problems.append(_reason("checkin_missed", PROBLEM, text))
+                who = "the parent" if len(parents) == 1 else parent.email
+                names = ", ".join(f"“{n}”" for n in missed)
+                problems.append(_reason("checkin_missed", PROBLEM,
+                                        f"No answer from {who} on the last action plan: {names}"))
 
     # The child marked an exposure too hard in the past week.
     too_hard = (await db.execute(

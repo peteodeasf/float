@@ -184,3 +184,14 @@ async def put_on_action_plan(db, patient, clinician, accommodations, *, starts_o
                 for a in accommodations])
     await db.flush()
     return plan
+
+
+async def answer_for(db, acc, user, answer="mostly", by="parent"):
+    """An answer on every action plan line the accommodation is on."""
+    from sqlalchemy import select
+
+    from app.models.action_plan import AccommodationAnswer, ActionPlanItem
+    for item_id in (await db.execute(select(ActionPlanItem.id).where(
+            ActionPlanItem.accommodation_behavior_id == acc.id))).scalars().all():
+        db.add(AccommodationAnswer(action_plan_item_id=item_id, answered_by=by, user_id=user.id, answer=answer))
+    await db.flush()

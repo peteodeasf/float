@@ -9,13 +9,14 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import select
 
-from app.models.action_plan import ActionPlanItem
-from app.models.experiment import AccommodationBehavior, AccommodationCheckin, Experiment
+from app.models.action_plan import ActionPlan, ActionPlanItem
+from app.models.experiment import AccommodationBehavior, Experiment
 from app.services.attention_service import attention_for
 from app.services.insight_service import parent_named_accommodation, situation_insight_for
 
 from tests.factories import (
     grant_patient_to, make_org, make_patient, make_plan, make_practitioner, make_situation, put_on_action_plan,
+    answer_for,
 )
 from tests.test_role_boundary import _parent_of
 
@@ -67,82 +68,82 @@ async def test_an_active_plan_with_nothing_done_this_week(db):
     assert "no_activity" not in _kinds(await attention_for(db, child))
 
 
-async def _on_plan(db, org, child, accs, started_days_ago, shared=True):
-    start = NOW - timedelta(days=started_days_ago)
-    await put_on_action_plan(db, child, await make_practitioner(db, org), accs, starts_on=start.date(),
-                             ends_on=NOW.date() + timedelta(days=7), published_at=start if shared else None)
+async def _on_plan(db, org, child, accs, ended_days_ago=1, shared=True):
+    end = NOW - timedelta(days=ended_days_ago)
+    return await put_on_action_plan(db, child, await make_practitioner(db, org), accs,
+                                    starts_on=(end - timedelta(days=7)).date(), ends_on=end.date(),
+                                    published_at=end - timedelta(days=7) if shared else None)
 
 
-async def _focus(db, org, plan, child, added_days_ago):
+async def _focus(db, org, plan, child, **kw):
     parent = await _parent_of(db, org, child)
     focus = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id,
                                   name="Lies down with them until asleep")
     db.add(focus)
     await db.flush()
-    await _on_plan(db, org, child, [focus], started_days_ago=added_days_ago)
+    await _on_plan(db, org, child, [focus], **kw)
     return parent, focus
 
 
-def _last_monday() -> date:
-    today = NOW.date()
-    return today - timedelta(days=today.weekday()) - timedelta(days=7)
+async def _missed(db, child):
+    return [r["text"] for r in await attention_for(db, child) if r["kind"] == "checkin_missed"]
 
 
-async def test_no_weekly_check_in_last_week(db):
+async def test_no_answer_on_the_last_action_plan(db):
     org, child, plan, _ = await _patient(db)
-    parent, focus = await _focus(db, org, plan, child, added_days_ago=30)
-    assert "checkin_missed" in _kinds(await attention_for(db, child))
-
-    db.add(AccommodationCheckin(treatment_plan_id=plan.id, accommodation_id=focus.id,
-                                parent_user_id=parent.id, organization_id=org.id,
-                                week_start=_last_monday(), answer="mostly"))
-    await db.flush()
-    assert "checkin_missed" not in _kinds(await attention_for(db, child))
+    parent, focus = await _focus(db, org, plan, child)
+    assert await _missed(db, child) == [
+        "No answer from the parent on the last action plan: “Lies down with them until asleep”"]
+    await answer_for(db, focus, parent)
+    assert await _missed(db, child) == []
 
 
-async def test_with_more_than_one_focus_it_names_the_one_missed(db):
-    """Peter, 2026-09-11: there can be more than one focus, and each is asked about."""
+async def test_the_clinicians_answer_settles_it(db):
+    org, child, plan, clinician = await _patient(db)
+    _, focus = await _focus(db, org, plan, child)
+    await answer_for(db, focus, clinician.user, by="clinician")
+    assert await _missed(db, child) == []
+
+
+async def test_with_more_than_one_it_names_the_one_missed(db):
     org, child, plan, _ = await _patient(db)
-    parent, focus = await _focus(db, org, plan, child, added_days_ago=30)
-    other = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id,
-                                  name="Answers for them at the doctor's", display_order=1)
-    db.add(other)
+    parent = await _parent_of(db, org, child)
+    accs = [AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id, name=n) for n in ("A", "B")]
+    db.add_all(accs)
     await db.flush()
-    await _on_plan(db, org, child, [other], started_days_ago=30)
-    db.add(AccommodationCheckin(treatment_plan_id=plan.id, accommodation_id=focus.id,
-                                parent_user_id=parent.id, organization_id=org.id,
-                                week_start=_last_monday(), answer="mostly"))
-    await db.flush()
-
-    [reason] = [r for r in await attention_for(db, child) if r["kind"] == "checkin_missed"]
-    assert reason["text"] == "No weekly check-in from the parent last week on “Answers for them at the doctor's”"
+    await _on_plan(db, org, child, accs)
+    await answer_for(db, accs[0], parent)
+    assert await _missed(db, child) == ["No answer from the parent on the last action plan: “B”"]
 
 
 async def test_both_parents_have_to_answer(db):
-    """Peter, 2026-09-15: one parent answering used to settle the week, which hid a parent who
-    never took part. docs/plans/two-parent-accounts.md"""
+    """Peter, 2026-09-15: one parent answering used to settle it, which hid a parent who never took
+    part. docs/plans/two-parent-accounts.md"""
     org, child, plan, _ = await _patient(db)
-    mum, focus = await _focus(db, org, plan, child, added_days_ago=30)
-    dad = await _parent_of(db, org, child)
-    db.add(AccommodationCheckin(treatment_plan_id=plan.id, accommodation_id=focus.id,
-                                parent_user_id=mum.id, organization_id=org.id,
-                                week_start=_last_monday(), answer="mostly"))
-    await db.flush()
-
-    [reason] = [r for r in await attention_for(db, child) if r["kind"] == "checkin_missed"]
-    assert reason["text"] == f"No weekly check-in from {dad.email} last week"
-
-    db.add(AccommodationCheckin(treatment_plan_id=plan.id, accommodation_id=focus.id,
-                                parent_user_id=dad.id, organization_id=org.id,
-                                week_start=_last_monday(), answer="gave_in"))
-    await db.flush()
-    assert "checkin_missed" not in _kinds(await attention_for(db, child))
+    first, focus = await _focus(db, org, plan, child)
+    second = await _parent_of(db, org, child)
+    await answer_for(db, focus, first)
+    [text] = await _missed(db, child)
+    assert text.startswith(f"No answer from {second.email} on")
+    await answer_for(db, focus, second, "not_yet")
+    assert await _missed(db, child) == []
 
 
-async def test_not_for_a_focus_that_has_not_had_a_full_week(db):
+async def test_not_on_the_plans_last_day(db):
     org, child, plan, _ = await _patient(db)
-    await _focus(db, org, plan, child, added_days_ago=0)
-    assert "checkin_missed" not in _kinds(await attention_for(db, child))
+    await _focus(db, org, plan, child, ended_days_ago=0)
+    assert await _missed(db, child) == []
+
+
+async def test_only_the_last_plan_to_end(db):
+    org, child, plan, _ = await _patient(db)
+    parent, _ = await _focus(db, org, plan, child, ended_days_ago=10)
+    other = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id, name="Texts the teacher")
+    db.add(other)
+    await db.flush()
+    await _on_plan(db, org, child, [other])
+    await answer_for(db, other, parent)
+    assert await _missed(db, child) == []
 
 
 async def test_not_for_an_accommodation_off_the_plan_or_on_a_draft(db):
@@ -151,19 +152,16 @@ async def test_not_for_an_accommodation_off_the_plan_or_on_a_draft(db):
     acc = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id, name="Texts the teacher")
     db.add(acc)
     await db.flush()
-    assert "checkin_missed" not in _kinds(await attention_for(db, child))
-    await _on_plan(db, org, child, [acc], started_days_ago=30, shared=False)
-    assert "checkin_missed" not in _kinds(await attention_for(db, child))
+    assert await _missed(db, child) == []
+    await _on_plan(db, org, child, [acc], shared=False)
+    assert await _missed(db, child) == []
 
 
-async def test_gave_in_is_not_a_reason(db):
-    """Peter is still unsure about "Gave in", so it is not flagged."""
+async def test_not_yet_is_not_a_reason(db):
+    """Peter is unsure about flagging it, so it is not flagged."""
     org, child, plan, _ = await _patient(db)
-    parent, focus = await _focus(db, org, plan, child, added_days_ago=30)
-    db.add(AccommodationCheckin(treatment_plan_id=plan.id, accommodation_id=focus.id,
-                                parent_user_id=parent.id, organization_id=org.id,
-                                week_start=_last_monday(), answer="gave_in"))
-    await db.flush()
+    parent, focus = await _focus(db, org, plan, child)
+    await answer_for(db, focus, parent, "not_yet")
     assert _kinds(await attention_for(db, child)) == []
 
 
@@ -232,11 +230,31 @@ async def test_a_clinician_without_access_sees_nothing(api, db):
     assert (await api.get(f"/patients/{child.id}/attention")).status_code in (403, 404)
 
 
-async def test_not_for_an_accommodation_added_to_the_plan_since(db):
+async def test_not_for_an_accommodation_added_on_the_plans_last_day(db):
     org, child, plan, _ = await _patient(db)
-    _, focus = await _focus(db, org, plan, child, added_days_ago=30)
+    _, focus = await _focus(db, org, plan, child)
     item = (await db.execute(select(ActionPlanItem).where(
         ActionPlanItem.accommodation_behavior_id == focus.id))).scalar_one()
     item.created_at = NOW
     await db.flush()
-    assert "checkin_missed" not in _kinds(await attention_for(db, child))
+    assert await _missed(db, child) == []
+
+
+async def test_not_for_a_plan_shared_on_its_last_day(db):
+    org, child, plan, _ = await _patient(db)
+    _, focus = await _focus(db, org, plan, child)
+    item = (await db.execute(select(ActionPlanItem).where(
+        ActionPlanItem.accommodation_behavior_id == focus.id))).scalar_one()
+    action = await db.get(ActionPlan, item.action_plan_id)
+    action.published_at = NOW
+    await db.flush()
+    assert await _missed(db, child) == []
+
+
+async def test_not_while_it_is_still_the_last_day_where_a_parent_lives(db, monkeypatch):
+    """9pm on the last day in Los Angeles is already the next day in UTC."""
+    import app.services.attention_service as svc
+    org, child, plan, _ = await _patient(db)
+    parent, _ = await _focus(db, org, plan, child)
+    monkeypatch.setattr(svc, "local_time", lambda now, tz: now - timedelta(days=1))
+    assert await _missed(db, child) == []

@@ -27,7 +27,7 @@ class ReminderSent(Base):
     )
     #: child_exposure | parent_checkin
     kind: Mapped[str] = mapped_column(String, nullable=False)
-    #: What it was about: the day, for a child's exposures; the week, for a check-in.
+    #: What it was about: the day, for a child's exposures; the action plan and its last day, for a check-in.
     ref: Mapped[str] = mapped_column(String, nullable=False)
     #: The day it went, where the person lives.
     local_date: Mapped[date] = mapped_column(Date, nullable=False)

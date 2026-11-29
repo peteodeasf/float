@@ -1,7 +1,9 @@
-// The current action plan in the parent's app, with "was it given?" on each reward.
+// The current action plan in the parent's app, with "was it given?" on each reward and how it went
+// with each accommodation (docs/plans/accommodation-check-off.md).
 // docs/plans/action-plans-build.md
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getParentActionPlan, parentTick, type ActionPlan, type ActionPlanItem } from '../../api/action_plans'
+import { getParentActionPlan, parentAnswer, parentTick, type ActionPlan, type ActionPlanItem } from '../../api/action_plans'
+import { ANSWERS, type AccommodationAnswer } from '../../lib/accommodationAnswers'
 import teen from '../../styles/teenTokens'
 
 const GROUPS: { kinds: ActionPlanItem['kind'][]; title: (child: string) => string }[] = [
@@ -37,6 +39,29 @@ function RewardAnswer({ item }: { item: ActionPlanItem }) {
   )
 }
 
+function HowItWent({ item }: { item: ActionPlanItem }) {
+  const qc = useQueryClient()
+  const mut = useMutation({
+    mutationFn: (answer: AccommodationAnswer | null) => parentAnswer(item.id, answer),
+    // Only this line: another line's answer may still be on its way.
+    onSuccess: p => qc.setQueryData<ActionPlan | null>(['parent-action-plan'], old =>
+      old && { ...old, items: old.items.map(i => (i.id === item.id ? p.items.find(x => x.id === i.id) ?? i : i)) }),
+  })
+  return (
+    <div role="group" aria-label={item.label} style={{ marginTop: 8 }}>
+      <div style={{ ...teen.type.body, fontSize: 13.5, color: teen.color.inkSoft }}>Did you hold the line?</div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+        {ANSWERS.map(a => (
+          <button key={a.key} aria-pressed={item.answer === a.key} disabled={mut.isPending}
+            onClick={() => mut.mutate(item.answer === a.key ? null : a.key)}
+            style={{ ...choice(item.answer === a.key), minHeight: 44, padding: '6px 14px' }}>{a.label}</button>
+        ))}
+      </div>
+      {mut.isError && <div role="alert" style={{ fontSize: 13, color: '#b91c1c', marginTop: 6 }}>That didn't save.</div>}
+    </div>
+  )
+}
+
 export default function ParentActionPlanCard({ childName }: { childName: string }) {
   const { data: plan } = useQuery({ queryKey: ['parent-action-plan'], queryFn: getParentActionPlan })
   if (!plan) return null
@@ -62,6 +87,7 @@ export default function ParentActionPlanCard({ childName }: { childName: string 
                   {i.reward_for && <div style={small}>For: {i.reward_for}</div>}
                   {(i.example_how_used || (!i.tool_name && i.tool_summary)) && <div style={small}>{i.example_how_used || i.tool_summary}</div>}
                   {i.note && <div style={small}>{i.note}</div>}
+                  {i.kind === 'accommodation' && <HowItWent item={i} />}
                   {i.kind === 'reward' && <RewardAnswer item={i} />}
                 </li>
               ))}

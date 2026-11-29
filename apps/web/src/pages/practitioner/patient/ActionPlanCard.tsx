@@ -8,7 +8,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  setCheckNote, tickItem,
+  answerAccommodation, setCheckNote, tickItem,
   type ActionPlan, type ActionPlanItem, type ItemIn, type PlanIn, type Recording,
 } from '../../../api/action_plans'
 import {
@@ -18,6 +18,7 @@ import {
 import { listAccommodations } from '../../../api/accommodations'
 import { listTools, type ToolPage } from '../../../api/tools'
 import { btn } from '../../../components/ui/buttons'
+import { ANSWERS, answerInfo, type AccommodationAnswer } from '../../../lib/accommodationAnswers'
 import { SessionSetupSheet } from './SessionSetupSheet'
 import { RecordExposureSheet } from './RecordExposureSheet'
 import { card, range } from './actionPlanCardStyle'
@@ -98,6 +99,7 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, onShare, s
   const qc = useQueryClient()
   const save = (p: ActionPlan) => qc.setQueryData<ActionPlan[]>(['action-plans', patientId], old => (old ?? [p]).map(x => (x.id === p.id ? p : x)))
   const tickMut = useMutation({ mutationFn: ({ id, done }: { id: string; done: boolean }) => tickItem(id, done), onSuccess: save })
+  const answerMut = useMutation({ mutationFn: ({ id, answer }: { id: string; answer: AccommodationAnswer | null }) => answerAccommodation(id, answer), onSuccess: save })
   const noteMut = useMutation({ mutationFn: ({ id, note }: { id: string; note: string }) => setCheckNote(id, note), onSuccess: save })
   const [noting, setNoting] = useState<string | null>(null)
   const [recording, setRecording] = useState<ActionPlanItem | null>(null)
@@ -120,11 +122,11 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, onShare, s
   const line = (i: ActionPlanItem) => draft ? draftLine(i) : (
     <div key={i.id} style={{ borderBottom: '1px solid var(--float-surface-sunken)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0' }}>
-        <input type="checkbox" aria-label={i.label} checked={i.done} disabled={tickMut.isPending}
+        {i.kind !== 'accommodation' && <input type="checkbox" aria-label={i.label} checked={i.done} disabled={tickMut.isPending}
           aria-readonly={i.kind === 'exposure'} title={i.kind === 'exposure' ? 'Done once it is recorded' : undefined}
           // An exposure is ticked by recording it, so its box only shows the state.
           onChange={() => { if (i.kind !== 'exposure') tickMut.mutate({ id: i.id, done: !i.done }) }}
-          style={{ width: 16, height: 16, flexShrink: 0, accentColor: 'var(--float-primary)', cursor: i.kind === 'exposure' ? 'default' : 'pointer' }} />
+          style={{ width: 16, height: 16, flexShrink: 0, accentColor: 'var(--float-primary)', cursor: i.kind === 'exposure' ? 'default' : 'pointer' }} />}
         <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: 'var(--float-text)' }}>
           {i.label}
           {i.kind === 'reward' && i.reward_for && <span style={{ fontWeight: 400, color: 'var(--float-text-secondary)' }}> · for {i.reward_for}</span>}
@@ -136,9 +138,26 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, onShare, s
               </span>
               {i.avoidance_behavior_id && !closed && <button onClick={() => setRecording(i)} style={{ ...btn('secondary', 'sm'), height: 24, fontSize: 12 }}>Record one</button>}
             </>
-          : i.done && <span style={{ fontSize: 12, color: 'var(--float-text-secondary)' }}>{i.kind === 'reward' ? 'Given · ' : ''}{whoTicked(i)}</span>}
+          : i.kind !== 'accommodation' && i.done && <span style={{ fontSize: 12, color: 'var(--float-text-secondary)' }}>{i.kind === 'reward' ? 'Given · ' : ''}{whoTicked(i)}</span>}
         {!i.check_note && noting !== i.id && <button onClick={() => setNoting(i.id)} style={linkBtn}>+ Note</button>}
       </div>
+      {i.kind === 'accommodation' && (
+        <div style={{ paddingBottom: 6, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--float-text-secondary)' }}>
+          {plan.state !== 'upcoming' && <div role="group" aria-label={i.label} style={{ display: 'flex', gap: 8 }}>
+            {ANSWERS.map(a => {
+              const on = i.answers?.some(x => x.by === 'clinician' && x.answer === a.key) ?? false
+              return (
+                <button key={a.key} aria-pressed={on} disabled={answerMut.isPending}
+                  onClick={() => answerMut.mutate({ id: i.id, answer: on ? null : a.key })}
+                  style={{ ...btn(on ? 'on' : 'secondary', 'sm'), height: 24, fontSize: 12 }}>{a.label}</button>
+              )
+            })}
+          </div>}
+          {i.answers?.filter(x => x.by === 'parent').map(x => (
+            <span key={x.email}>{x.email}: <b style={{ color: answerInfo(x.answer)?.color }}>{answerInfo(x.answer)?.label}</b>{x.answered_at ? ` · ${shortDate(x.answered_at)}` : ''}</span>
+          ))}
+        </div>
+      )}
       {i.kind === 'exposure' && !!i.recordings?.length && (
         <div style={{ padding: '0 0 6px 26px', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12, color: 'var(--float-text-secondary)' }}>
           {i.recordings.map(r => (
@@ -190,8 +209,8 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, onShare, s
           </p>
         )}
         {!!shareError && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--float-danger)' }}>{errText(shareError)}</p>}
-        {(tickMut.isError || noteMut.isError) && (
-          <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--float-danger)' }}>{errText(tickMut.error ?? noteMut.error)}</p>
+        {(tickMut.isError || answerMut.isError || noteMut.isError) && (
+          <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--float-danger)' }}>{errText(tickMut.error ?? answerMut.error ?? noteMut.error)}</p>
         )}
       </div>
       {recording?.avoidance_behavior_id && (

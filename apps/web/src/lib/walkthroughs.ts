@@ -95,7 +95,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
       { title: 'Save', body: 'Save plan closes the builder.', show: 'save-plan' },
     ],
     seesLabel: 'What the parent sees',
-    sees: 'Each accommodation on a shared action plan gets a weekly check-in: "This week, did you hold the line?", with Every time, Mostly and I gave in. On the parent\'s home screen, accommodations show under the child\'s upcoming exposures, and the parent can write "How did it go?" notes. The latest note shows on your list as "Parent: …".',
+    sees: 'Each accommodation on a shared action plan asks "Did you hold the line?", with Every time, Mostly and Not yet. On the parent\'s home screen, accommodations show under the child\'s upcoming exposures, and the parent can write "How did it go?" notes. The latest note shows on your list as "Parent: …".',
     know: [
       'To have the parent work on one, add it to the action plan.',
       "The child never sees the parent's estimate. You see it as ≈ next to the Fear Level.",
@@ -110,9 +110,8 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     steps: [
       { title: 'This plan or All plans', body: 'This plan is the one running now. All plans puts every plan side by side.', show: 'progress-switch' },
       { title: 'Read each exposure', body: 'A column per day it was scheduled or done: ✓ done, ◐ tried but too hard, ✗ not done, ○ coming up. Below: Fear Level and Belief before and after, and whether the feared outcome happened.' },
-      { title: 'Check the rest of the plan', body: "The child's to-dos, the parent's accommodations with their weekly check-in, and whether each reward was given." },
+      { title: 'Check the rest of the plan', body: "The child's to-dos, the parent's accommodations with each answer and who gave it, and whether each reward was given." },
       { title: 'Switch the graph', body: 'Progress over time has one line per situation. Choose Belief in Prediction or Fear Level.', show: 'graph-metric' },
-      { title: "Check the parent's work", body: 'Under Parent, Weekly check-ins shows each answer.', show: 'weekly-checkins' },
     ],
     seesLabel: 'What the family sees',
     sees: 'This tab is only in the clinician app. The parent sees the child\'s ladder, what is planned and what is done, only if you tick "Parents can see the child\'s progress" under Access → Parent. The parent never sees the child\'s ratings or what the child writes.',
