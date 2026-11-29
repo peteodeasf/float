@@ -122,7 +122,7 @@ async def test_who_gets_no_reminder(db):
     assert out.sent == []
 
 
-async def _on_plan(db, org, child, acc, start=7, end=14, shared=True):
+async def _on_plan(db, org, child, acc, start=6, end=13, shared=True):
     await put_on_action_plan(db, child, await make_practitioner(db, org), [acc], starts_on=date(2026, 9, start),
                              ends_on=date(2026, 9, end), published_at=at(start, 12) if shared else None)
 
@@ -152,9 +152,9 @@ async def test_the_parent_is_reminded_on_sunday_evening(db):
     assert sunday_evening.sent == [(parent.id, "parent_checkin")]
 
 
-async def test_only_for_a_shared_plan_the_day_before_its_last(db):
-    """A draft, a plan that has ended, one on its last day, one with longer to run and one not started send nothing."""
-    for start, end, shared in ((7, 14, False), (1, 6, True), (6, 13, True), (7, 15, True), (14, 21, True)):
+async def test_only_for_a_shared_plan_on_its_last_day(db):
+    """A draft, a plan that has ended, one that ended yesterday, one with a day to run and one not started send nothing."""
+    for start, end, shared in ((6, 13, False), (1, 6, True), (5, 12, True), (7, 14, True), (14, 21, True)):
         org, child, plan = await _child(db)
         parent = await _parent_of(db, org, child)
         parent.timezone = NEW_YORK
@@ -226,7 +226,7 @@ async def test_not_once_the_next_plan_has_replaced_it(db):
     acc = AccommodationBehavior(treatment_plan_id=plan.id, organization_id=org.id, name="Texts the teacher")
     db.add(acc)
     await db.flush()
-    await _on_plan(db, org, child, acc, 7, 14)
+    await _on_plan(db, org, child, acc, 6, 13)
     await _on_plan(db, org, child, acc, 13, 20)
 
     out = Outbox()

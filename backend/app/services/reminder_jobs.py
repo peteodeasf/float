@@ -2,7 +2,7 @@
 
 Every 15 minutes: remind children of today's exposures at the time they picked, give their parent
 a heads-up that morning (only when the clinician shares the child's progress with them), remind
-parents the evening before an action plan's last day to say how it went, and ask a parent keeping the monitoring
+parents on the evening of an action plan's last day to say how it went, and ask a parent keeping the monitoring
 diary each evening of that week whether anything came up. Missed exposures are no longer noted here:
 the clinician's screens work them out from the records (app/services/attention_service.py). Nothing before 8am
 or after 8pm where the person lives, at most one reminder a day each, and never the same reminder
@@ -33,7 +33,7 @@ from app.services.action_plan_service import current_for_family, unanswered_acco
 logger = logging.getLogger(__name__)
 
 WAKING_START, WAKING_END = 8, 20  # 8am up to 8pm, where they live
-CHECKIN_FROM_HOUR = 18            # the day before the action plan's last, from 6pm
+CHECKIN_FROM_HOUR = 18            # the action plan's last day, from 6pm
 MONITORING_FROM_HOUR = 19         # each evening of the monitoring week, from 7pm
 MONITORING_DAYS = 7
 
@@ -61,7 +61,7 @@ CONTENT = {
         path="/parent/home",
     ),
     KIND_PARENT_CHECKIN: dict(
-        subject="Your action plan ends tomorrow",
+        subject="Your action plan ends today",
         heading="How did it go?",
         body="There's a question waiting for you in Float about your action plan.",
         cta="Open Float",
@@ -207,11 +207,11 @@ async def child_exposure_reminders(db: AsyncSession, now_utc: datetime, send: Se
 
 
 async def _answers_due(db: AsyncSession, parent_id: uuid.UUID, patient_id: uuid.UUID, today: date) -> ActionPlan | None:
-    """The plan in the parent's app, when tomorrow is its last day and they have an accommodation on it
-    with no answer from them or the clinician. Not the last day itself: that is usually the session,
-    where the next plan replaces this one. docs/plans/accommodation-check-off.md"""
+    """The plan in the parent's app, when today is its last day and they have an accommodation on it
+    with no answer from them or the clinician. Once
+    the next plan is shared it replaces this one, and nothing is due. docs/plans/accommodation-check-off.md"""
     plan = await current_for_family(db, patient_id, today)
-    if plan is None or plan.ends_on != today + timedelta(days=1):
+    if plan is None or plan.ends_on != today:
         return None
     return plan if await unanswered_accommodations(db, plan, parent_id) else None
 
@@ -221,7 +221,7 @@ async def parent_exposure_reminders(db: AsyncSession, now_utc: datetime, send: S
     ready. Only when the clinician has switched on "Parents can see the child's progress" — without
     it the parent is not told about the child's exposures at all (Peter, 2026-09-10).
 
-    The day before an action plan's last day its answers, if still to give, get the day's one reminder instead.
+    On an action plan's last day its answers, if still to give, get the day's one reminder instead.
     """
     rows = (await db.execute(
         select(Experiment, User, PatientProfile.id)
@@ -263,7 +263,7 @@ async def parent_exposure_reminders(db: AsyncSession, now_utc: datetime, send: S
 
 
 async def parent_checkin_reminders(db: AsyncSession, now_utc: datetime, send: Send) -> int:
-    """The evening before an action plan's last day, where they live: a parent who has not said how it went with an
+    """The evening of an action plan's last day, where they live: a parent who has not said how it went with an
     accommodation on it."""
     rows = (await db.execute(
         select(User, PatientProfile.id)

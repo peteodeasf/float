@@ -1,6 +1,6 @@
 # Scheduled jobs: the first reminders
 
-> **Changed 2026-11-29** ([`accommodation-check-off.md`](accommodation-check-off.md)): the Sunday check-in email is now sent the evening before an action plan's last day.
+> **Changed 2026-11-29** ([`accommodation-check-off.md`](accommodation-check-off.md)): the Sunday check-in email is now sent on the evening of an action plan's last day.
 
 **Built 2026-09-10.** The Railway service is `floatcbt-jobs`: same repository and code as the
 backend (root directory `backend`), start command `python -m app.jobs.run`, schedule

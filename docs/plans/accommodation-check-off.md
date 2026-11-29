@@ -22,10 +22,10 @@ Mockup: https://claude.ai/artifact/9izPnL38rKhNjXfFDUozgv
 
 ## Follows from dropping the weeks (put to Peter 2026-11-29; he said build)
 
-- **Reminder email:** once, from 6pm the evening before the plan's last day, to a parent who has an
-  accommodation with no answer from them and none from the clinician. It replaces the Sunday email.
-  Peter was first told the last day itself. Review found that email would hardly ever go: the last day
-  is usually the session, where sharing the next plan takes this one out of the parent's app.
+- **Reminder email:** once, from 6pm on the plan's last day, to a parent who has an accommodation with
+  no answer from them and none from the clinician. It replaces the Sunday email. Peter chose the last
+  day over the evening before (2026-11-29), knowing that once the next plan is shared, which is often
+  that day's session, this plan leaves the parent's app and no email goes.
 - **Missed flag:** "No answer from the parent on the last action plan", from the day after the plan
   ends, until each of its accommodations has an answer from that parent or the clinician, or the next
   plan ends. A line the parent only got on the plan's last day is not counted.
