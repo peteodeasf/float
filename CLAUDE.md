@@ -67,6 +67,20 @@ defined in the global process. Grounded in this repo's artifacts:
   (`gh pr view <n> --json state`). If it has been merged, push to a new branch and open a new PR
   straight away. Never merge. Peter, 2026-11-27, after work was pushed to an already-merged PR
   and sat outside any open PR.
+- **One task per session, one PR per task.** Do not start a second backlog item in the same
+  session.
+- **Bugs you notice along the way go into `docs/backlog.md`,** in its format, not into the current
+  PR. Do not fix them now.
+- **Write down what you had to work out.** A non-obvious problem and its fix go in
+  `docs/solutions/<slug>.md`, in the same PR. If a rule in this file should change, propose it in
+  a separate PR; Peter approves those.
+- **Screen changes need screenshots.** Run the backend and web app locally against a local database
+  with demo data — never production. On Peter's laptop the `.env` points at production, so set
+  `DATABASE_URL` to a local database first. Screenshot every screen you changed, at phone width for the
+  child and parent apps. Check each one against "Screen layout" above. Push the images to the
+  `pr-screenshots` branch under `<pr-number>/`, never to main, and show them in the PR description
+  with `![name](https://github.com/peteodeasf/float/blob/pr-screenshots/<pr-number>/<file>.png?raw=true)`.
+  Screen files are in CODEOWNERS, so GitHub holds the merge until Peter approves.
 
 ## Current stage: pre-launch
 
@@ -121,24 +135,11 @@ If `whoami` prints `agent`, you are on the Mac mini and these rules apply. Setup
 - **Do not weaken or delete a test to make CI pass.** If a test is wrong, say so in the PR and
   leave it for Peter.
 - **Python:** use the backend environment at `~/code/float/backend/.venv`, from any worktree.
-- **One task per session, one PR per task.** Do not start a second backlog item in the same
-  session.
-- **Bugs you notice along the way go into `docs/backlog.md`,** in its format, not into the current
-  PR. Do not fix them now.
-- **Write down what you had to work out.** A non-obvious problem and its fix go in
-  `docs/solutions/<slug>.md`, in the same PR. If a rule in this file should change, propose it in
-  a separate PR; Peter approves those.
 - **Clinical and access changes wait for Peter.** If a PR changes clinical logic (what counts as
   avoidance, safety or escape behaviour, accommodation or fear-rating rules, plan-commit
   behaviour) or who can see what, request his review with
   `gh pr edit <number> --add-reviewer peteodeasf` and do not merge it. GitHub does not enforce
   this. You do.
-- **Screen changes need screenshots.** Run the backend and web app locally against `float_dev`
-  with demo data — never production. Screenshot every screen you changed, at phone width for the
-  child and parent apps. Check each one against "Screen layout" above. Push the images to the
-  `pr-screenshots` branch under `<pr-number>/`, never to main, and show them in the PR description
-  with `![name](https://github.com/peteodeasf/float/blob/pr-screenshots/<pr-number>/<file>.png?raw=true)`.
-  Screen files are in CODEOWNERS, so GitHub holds the merge until Peter approves.
 
 ## How to write to Peter — and this applies to agents too
 
