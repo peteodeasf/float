@@ -34,6 +34,10 @@ export const bigQ: CSSProperties = { fontSize: 20, fontWeight: 800, color: 'var(
 export const lead: CSSProperties = { fontSize: 14, color: '#4b5a59', lineHeight: 1.5, marginTop: 6 }
 export const eyebrow: CSSProperties = { fontSize: 11, fontWeight: 800, color: 'var(--float-text-hint)', letterSpacing: '.04em', marginBottom: 4 }
 export const quietLink: CSSProperties = btn('quiet', 'sm')
+/** The row an editor's Save sits in: bottom right, on the ladder and on accommodations. */
+export const panelFooter: CSSProperties = {
+  display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+}
 
 // Module scope, deliberately: defined inside the page it would get a new identity every render,
 // and React would remount the whole tree — losing step state and input focus mid-session.

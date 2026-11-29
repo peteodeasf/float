@@ -1,5 +1,9 @@
 # Parent Accommodations, working like the exposure ladder
 
+> Updated 2026-11-29 (Peter): edit mode matches the ladder's. No Back to the plan and no Cancel (each
+> change is saved as it is made). Child ratings and Full screen are top right, Save plan is bottom
+> right, situations open one at a time, and the button is Edit plan once there is something on it.
+
 > **Superseded 2026-11-29** by [`accommodations-through-action-plan.md`](accommodations-through-action-plan.md): no status, no Plan it, no parent experiments. The list itself stands.
 
 Peter, 2026-09-13: the Parent Accommodations panel is "so confusing". It was meant to work like the

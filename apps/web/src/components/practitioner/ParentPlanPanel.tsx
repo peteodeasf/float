@@ -12,7 +12,7 @@ import {
 } from '../../api/accommodations'
 import { getPatientInsights, addInsightToPlan, removeInsight, type PatientInsight } from '../../api/treatment'
 import { clampDtInput } from '../../pages/practitioner/patient/shared'
-import { Chrome } from '../../pages/practitioner/sessionKit'
+import { bigQ, Chrome, panelFooter, quietLink, screenSurface } from '../../pages/practitioner/sessionKit'
 import ChildRatingSheet from './ChildRatingSheet'
 
 type TriggerLite = { id: string; name: string }
@@ -149,7 +149,11 @@ export default function ParentPlanPanel({
     mutationFn: (id: string) => deleteAccommodation(planId, id),
     onSuccess: () => { invalidate(); qc.invalidateQueries({ queryKey: ['insights'] }) },
   })
+  // Editing: closed at first and one open at a time, like the ladder. The plan itself shows them all.
+  const [openCard, setOpenCard] = useState<string | null>(null)
+  const startEditing = () => { setOpenCard(null); setEditing(true) }
   const finish = () => { setEditing(false); setFullScreen(false) }
+  const editLabel = accommodations.length > 0 ? '▸ Edit plan' : '▸ Build plan'
 
   const known = useMemo(() => new Set(triggers.map(t => t.id)), [triggers])
   // A suggestion with no plan situation (or one no longer on the plan) belongs to "Other".
@@ -171,15 +175,6 @@ export default function ParentPlanPanel({
     border: '1px solid var(--float-border-strong)', boxShadow: '0 2px 6px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)',
     overflow: 'hidden', width: '100%', boxSizing: 'border-box',
   }
-  const quietBtn: React.CSSProperties = {
-    fontSize: '12px', fontWeight: 600, color: 'var(--float-primary)', background: 'var(--float-surface)',
-    border: '1px solid var(--float-border)', borderRadius: 'var(--float-radius-sm)', padding: '7px 12px', cursor: 'pointer',
-  }
-  const primary: React.CSSProperties = {
-    fontSize: '12px', fontWeight: 600, color: '#fff', background: 'var(--float-primary)',
-    border: '1px solid var(--float-primary)', borderRadius: 'var(--float-radius-sm)', padding: '7px 12px', cursor: 'pointer',
-  }
-
   const body = isLoading ? (
     <p style={{ fontSize: '13px', color: 'var(--float-text-hint)' }}>Loading…</p>
   ) : triggers.length === 0 ? (
@@ -193,7 +188,7 @@ export default function ParentPlanPanel({
   ) : (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
       {/* Names the number column, lined up over each row's score box. */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: -2, paddingRight: editing ? 24 : 10 }}>
+      <div style={{ display: 'flex', gap: 10, marginBottom: -2, paddingRight: editing ? 40 : 10 }}>
         <span style={{ flex: 1 }} />
         <span style={{ width: editing ? 104 : 60, textAlign: 'center', fontSize: 9.5, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#4d8478', lineHeight: 1.15 }}>Fear Level</span>
       </div>
@@ -201,11 +196,12 @@ export default function ParentPlanPanel({
         <SituationCard
           key={sec.id ?? 'other'}
           name={sec.name}
-          collapsed={collapsed.has(sec.id ?? 'other')}
-          onToggle={() => setCollapsed(prev => {
-            const next = new Set(prev); const k = sec.id ?? 'other'
-            next.has(k) ? next.delete(k) : next.add(k); return next
-          })}
+          collapsed={editing ? openCard !== (sec.id ?? 'other') : collapsed.has(sec.id ?? 'other')}
+          onToggle={() => {
+            const k = sec.id ?? 'other'
+            if (editing) { setOpenCard(prev => (prev === k ? null : k)); return }
+            setCollapsed(prev => { const next = new Set(prev); next.has(k) ? next.delete(k) : next.add(k); return next })
+          }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {sec.items.map(a => (
@@ -223,55 +219,52 @@ export default function ParentPlanPanel({
     </div>
   )
 
+  // The ladder's edit mode, piece for piece (Peter, 2026-11-29): the buttons above, the pale green
+  // panel, and Save at the bottom right. No Cancel: each change is saved as it is made.
+  const childRatings = accommodations.length > 0 && (
+    <Button kind="secondary" size="sm" onClick={() => setRatingWithChild(true)} data-walkthrough="child-ratings"
+      title="The child says how hard it would be if the parent stopped each one">
+      Child ratings
+    </Button>
+  )
   const editor = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      {accommodations.length > 0 && (
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button onClick={() => setRatingWithChild(true)} style={quietBtn} data-walkthrough="child-ratings"
-            title="The child says how hard it would be if the parent stopped each one">
-            Child ratings
-          </button>
+    <div style={screenSurface}>
+      <div style={bigQ}>Accommodations</div>
+      <div style={{ marginTop: 16 }}>{body}</div>
+      <div style={{ marginTop: 22, paddingTop: 16, borderTop: '1px solid #eef2f1' }}>
+        <div style={panelFooter}>
+          <Button kind="primary" onClick={finish} data-walkthrough="save-plan">Save plan</Button>
         </div>
-      )}
-      {body}
-      <button onClick={finish} data-walkthrough="save-plan" style={{ ...primary, alignSelf: 'flex-start', fontSize: '13px', padding: '9px 16px' }}>
-        Save plan →
-      </button>
+      </div>
     </div>
   )
+  const topRow: React.CSSProperties = { ...panelFooter, padding: '4px 0 8px' }
 
   return (
     <div style={panelStyle}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '14px 20px', borderBottom: '1px solid var(--float-border)' }}>
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--float-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Accommodations</div>
-          <p style={{ fontSize: '12px', color: 'var(--float-text-hint)', margin: '2px 0 0', lineHeight: 1.5 }}>
-            {editing ? 'Building the plan — accommodations under each situation' : 'What the parent does, easiest to stop first'}
-          </p>
+      {!editing && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '14px 20px', borderBottom: '1px solid var(--float-border)' }}>
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--float-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Accommodations</div>
+            <p style={{ fontSize: '12px', color: 'var(--float-text-hint)', margin: '2px 0 0', lineHeight: 1.5 }}>
+              What the parent does, easiest to stop first
+            </p>
+          </div>
+          <Button kind="primary" size="sm" onClick={startEditing} style={{ flex: 'none' }} data-walkthrough="build-plan">
+            {editLabel}
+          </Button>
         </div>
-        <div style={{ display: 'flex', gap: '8px', flex: 'none' }}>
-          {editing ? (
-            <>
-              <button onClick={finish} style={quietBtn}>← Back to the plan</button>
-              <button onClick={() => setFullScreen(true)} style={quietBtn}>⛶ Full screen</button>
-            </>
-          ) : (
-            <button onClick={() => setEditing(true)} style={primary} data-walkthrough="build-plan">▸ Build plan</button>
-          )}
-        </div>
-      </div>
+      )}
 
       {ratingWithChild && (
         <ChildRatingSheet planId={planId} accommodations={ordered}
           onClose={() => { setRatingWithChild(false); invalidate() }} />
       )}
       {editing && fullScreen && createPortal(
-        <div role="dialog" aria-modal="true" aria-label="Build the parent plan" style={{ position: 'fixed', inset: 0, zIndex: 900, overflowY: 'auto' }}>
+        <div role="dialog" aria-modal="true" aria-label="Edit accommodations" style={{ position: 'fixed', inset: 0, zIndex: 900, overflowY: 'auto' }}>
           <Chrome onExit={() => setFullScreen(false)} exitLabel="⛶ Exit full screen">
-            <div style={{ background: 'var(--float-surface)', border: '1px solid #dde8e6', borderRadius: 18, padding: '20px 22px' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--float-primary-dark)', marginBottom: 12 }}>Accommodations</div>
-              {editor}
-            </div>
+            {childRatings && <div style={topRow}>{childRatings}</div>}
+            {editor}
           </Chrome>
         </div>,
         document.body,
@@ -279,9 +272,17 @@ export default function ParentPlanPanel({
 
       {/* When the full-screen editor is open it holds the live editor; don't mount a second copy
           underneath (it would keep its own input state). */}
-      <div style={{ padding: '16px 20px 20px' }}>
-        {fullScreen ? null : editing ? editor : body}
-      </div>
+      {!editing ? (
+        <div style={{ padding: '16px 20px 20px' }}>{body}</div>
+      ) : !fullScreen && (
+        <div style={{ padding: '4px 20px 16px' }}>
+          <div style={topRow}>
+            {childRatings}
+            <Button kind="secondary" size="sm" onClick={() => setFullScreen(true)}>⛶ Full screen</Button>
+          </div>
+          {editor}
+        </div>
+      )}
     </div>
   )
 }
@@ -349,7 +350,7 @@ function AddAccommodationInline({ planId, situationId, onAdded }: {
       <RangeInputs lo={lo} hi={hi} setLo={setLo} setHi={setHi}
         onCommit={() => { if (valid) createMut.mutate() }}
         labelFrom="New accommodation Fear Level from" labelTo="New accommodation Fear Level to" />
-      <Button kind="primary" size="sm" onClick={() => createMut.mutate()} disabled={!valid || createMut.isPending} style={{ flexShrink: 0 }} data-walkthrough="add-accommodation">
+      <Button kind="secondary" size="sm" onClick={() => createMut.mutate()} disabled={!valid || createMut.isPending} style={{ flexShrink: 0 }} data-walkthrough="add-accommodation">
         Add
       </Button>
     </div>
@@ -461,10 +462,9 @@ function AccommodationRow({ accommodation: a, editing, note, onSave, onDelete }:
       )}
 
       {editing && (confirmRemove ? (
-        <span style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          <span style={{ fontSize: '11px', color: 'var(--float-text-hint)' }}>Remove?</span>
-          <button onClick={onDelete} style={{ fontSize: '11px', fontWeight: 700, color: 'var(--float-danger)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Yes, remove</button>
-          <button onClick={() => setConfirmRemove(false)} style={{ fontSize: '11px', color: 'var(--float-text-hint)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Cancel</button>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0, whiteSpace: 'nowrap' }}>
+          <Button kind="danger" size="sm" onClick={onDelete}>Remove</Button>
+          <button onClick={() => setConfirmRemove(false)} style={quietLink}>Keep</button>
         </span>
       ) : (
         <button onClick={() => setConfirmRemove(true)} title="Take this out" aria-label={`Remove “${a.name}”`}

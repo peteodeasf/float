@@ -110,14 +110,14 @@ You also set where the parent is with stopping each one.
 here.
 
 **Steps**
-1. **Open the builder.** Build plan shows each situation as a card, where you add, edit or remove
-   accommodations. [Build plan]
+1. **Open the editor.** Edit plan shows each situation as a card. Open one to add, edit or remove
+   accommodations. Before there are any, the button says Build plan. [Edit plan]
 2. **Add an accommodation.** Type what the parent does, enter a Fear Level and click Add. [Add]
 3. **Add from monitoring.** Under "From monitoring — tap to add", tap a suggestion to add it. Some
    show the parent's own estimate. [From monitoring — tap to add]
 4. **Rate with the child.** Child ratings opens a full-screen sheet. Ask the child how hard it would
    be if the parent stopped each one, and type what they say. [Child ratings]
-5. **Save.** Save plan closes the builder. [Save plan]
+5. **Save.** Save plan closes the editor. Each change is saved as you make it. [Save plan]
 
 **What the parent sees:** Each accommodation on a shared action plan asks "Did you hold
 the line?", with Every time, Mostly and Not yet. On the parent's home screen,
@@ -127,7 +127,7 @@ notes. The latest note shows on your list as "Parent: …".
 **Things to know**
 - To have the parent work on one, add it to the action plan.
 - The child never sees the parent's estimate. You see it as ≈ next to the Fear Level.
-- A Fear Level you type in Build plan counts as your guess. One entered on the Child ratings sheet
+- A Fear Level you type in Edit plan counts as your guess. One entered on the Child ratings sheet
   counts as the child's rating.
 
 ---
