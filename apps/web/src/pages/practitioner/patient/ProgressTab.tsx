@@ -12,6 +12,7 @@ import {
   LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts'
 import type { PlannedExperiment } from '../../../api/treatment'
+import { chip } from '../../../components/ui/buttons'
 import { PlanProgress } from './PlanProgress'
 
 const SERIES = ['var(--float-series-a)', 'var(--float-series-b)', 'var(--float-series-c)', 'var(--float-series-d)']
@@ -59,18 +60,16 @@ export function ProgressTab({ patientId, childName, experiments }: {
     <div style={card}>
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
       <span style={eyebrow}>Progress over time</span>
-      <div style={{ display: 'flex', border: '1px solid var(--float-border)', borderRadius: 8, overflow: 'hidden' }}>
-        {(['belief', 'fear'] as const).map(m => (
-          <button key={m} onClick={() => setMetric(m)} data-walkthrough={m === 'belief' ? 'graph-metric' : undefined}
-            style={{
-              fontSize: 12, fontWeight: 700, padding: '5px 14px', cursor: 'pointer', border: 0,
-              background: metric === m ? 'var(--float-primary)' : '#fff',
-              color: metric === m ? '#fff' : 'var(--float-text-secondary)',
-            }}>
-            {metricLabel(m)}
-          </button>
-        ))}
-      </div>
+      {completed.length > 0 && (
+        <div style={{ display: 'flex', gap: 6 }}>
+          {(['belief', 'fear'] as const).map(m => (
+            <button key={m} onClick={() => setMetric(m)} aria-pressed={metric === m} data-walkthrough={m === 'belief' ? 'graph-metric' : undefined}
+              style={chip(metric === m)}>
+              {metricLabel(m)}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
     {completed.length === 0 ? (
       <p style={{ fontSize: 13, color: 'var(--float-text-hint)', margin: '18px 0' }}>No completed exposures yet — the trend appears once they've done a few.</p>

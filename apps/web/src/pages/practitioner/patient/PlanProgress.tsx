@@ -9,6 +9,7 @@ import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getActionPlans, type ActionPlan, type ActionPlanItem } from '../../../api/action_plans'
 import type { PlannedExperiment } from '../../../api/treatment'
+import { chip } from '../../../components/ui/buttons'
 import { answerInfo } from '../../../lib/accommodationAnswers'
 import {
   columnsFor, countsOf, exposureRungs, localDay, planToShow, sharedPlans,
@@ -55,11 +56,9 @@ export function PlanProgress({ patientId, childName, experiments, graph }: {
   const earlier = [...shared].reverse().filter(p => p.id !== showing.id)
 
   const switcher = (
-    <div data-walkthrough="progress-switch" style={{ display: 'flex', border: '1px solid var(--float-border)', borderRadius: 8, overflow: 'hidden' }}>
+    <div data-walkthrough="progress-switch" style={{ display: 'flex', gap: 6 }}>
       {(['plan', 'all'] as const).map(v => (
-        <button key={v} onClick={() => setView(v)} aria-pressed={view === v}
-          style={{ fontFamily: 'inherit', fontSize: 12, fontWeight: 700, padding: '5px 14px', cursor: 'pointer', border: 0,
-            background: view === v ? 'var(--float-primary)' : 'var(--float-surface)', color: view === v ? '#fff' : 'var(--float-text-secondary)' }}>
+        <button key={v} onClick={() => setView(v)} aria-pressed={view === v} style={chip(view === v)}>
           {v === 'plan' ? 'This plan' : 'All plans'}
         </button>
       ))}
