@@ -120,6 +120,23 @@ async def test_an_empty_plan_is_refused(api, db):
     assert (await api.post(f"/patients/{f['child'].id}/action-plans", json={"items": []})).status_code == 422
 
 
+async def test_no_new_plan_while_the_ladder_is_empty(api, db):
+    f = await _family(db)
+    # Not a rung: an observation does not count.
+    f["rung"].behavior_type = "observation"
+    await db.flush()
+    # Another child's ladder does not count either.
+    other = await make_patient(db, f["org"])
+    other_situation = await make_situation(db, await make_plan(db, f["org"], patient=other), name="Bus")
+    await make_rung(db, situation=other_situation, name="Ride one stop", dt=3, behavior_type="scenario")
+    api.sign_in_as(f["clinician"].user)
+    reward = [{"kind": "reward", "text": "Pick the movie"}]
+    for body in ({"items": reward}, {"items": reward, "draft": True}, {"items": [], "draft": True}):
+        r = await api.post(f"/patients/{f['child'].id}/action-plans", json=body)
+        assert r.status_code == 422 and "ladder is empty" in r.text
+    assert (await api.get(f"/patients/{f['child'].id}/action-plans")).json() == []
+
+
 async def test_a_new_plan_closes_the_one_still_running(api, db):
     f = await _family(db)
     first = await _create(api, f, starts_on=(date.today() - timedelta(days=3)).isoformat())

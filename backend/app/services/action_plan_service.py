@@ -423,11 +423,26 @@ def _dates(starts_on: date | None, ends_on: date | None) -> tuple[date, date]:
     return start, end
 
 
+async def _has_rung(db: AsyncSession, patient_id: uuid.UUID) -> bool:
+    """A new plan needs at least one rung on the child's ladder (Peter, 2026-11-30)."""
+    tp_ids = select(TreatmentPlan.id).where(TreatmentPlan.patient_id == patient_id)
+    return (await db.execute(
+        select(AvoidanceBehavior.id)
+        .outerjoin(TriggerSituation, TriggerSituation.id == AvoidanceBehavior.trigger_situation_id)
+        .where(AvoidanceBehavior.behavior_type.in_(LADDER_TYPES), or_(
+            AvoidanceBehavior.treatment_plan_id.in_(tp_ids),
+            TriggerSituation.treatment_plan_id.in_(tp_ids),
+        )).limit(1)
+    )).first() is not None
+
+
 async def create_plan(db: AsyncSession, patient_id: uuid.UUID, org_id: uuid.UUID, practitioner_id: uuid.UUID,
                       starts_on: date | None, ends_on: date | None, items: list[dict], *, draft: bool = False) -> ActionPlan:
     """A new plan: a draft, or shared on save."""
     if not items and not draft:
         raise HTTPException(status_code=422, detail="The plan has nothing on it")
+    if not await _has_rung(db, patient_id):
+        raise HTTPException(status_code=422, detail="The ladder is empty. Add a rung before making an action plan.")
     start, end = _dates(starts_on, ends_on)
     number = (await db.execute(
         select(func.coalesce(func.max(ActionPlan.session_number), 0)).where(ActionPlan.patient_id == patient_id)

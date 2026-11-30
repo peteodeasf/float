@@ -4,14 +4,18 @@ docs/plans/tools-and-strategies.md
 """
 from app.models.tool import Tool, ToolExample, ToolImage
 
-from tests.factories import grant_patient_to, make_float_admin, make_org, make_patient, make_plan, make_practitioner
+from tests.factories import (
+    grant_patient_to, make_float_admin, make_org, make_patient, make_plan, make_practitioner, make_rung, make_situation,
+)
 from tests.test_role_boundary import _parent_of
 
 
 async def _family(db):
     org = await make_org(db)
     child = await make_patient(db, org, name="Sarah Mitchell")
-    await make_plan(db, org, patient=child)
+    plan = await make_plan(db, org, patient=child)
+    # A new action plan needs a rung on the ladder.
+    await make_rung(db, situation=await make_situation(db, plan, name="Lunch"), name="Eat lunch in the cafeteria", dt=5, behavior_type="scenario")
     clinician = await make_practitioner(db, org)
     await grant_patient_to(db, child, clinician, owner=True)
     parent = await _parent_of(db, org, child)
