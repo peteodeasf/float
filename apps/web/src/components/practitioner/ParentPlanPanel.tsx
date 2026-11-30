@@ -445,7 +445,7 @@ function AccommodationRow({ accommodation: a, editing, note, onSave, onDelete }:
         <span style={{ flex: '0 1 auto', minWidth: 0, fontSize: 13, fontWeight: 600, color: 'var(--float-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
       )}
 
-      <span aria-hidden="true" style={{ flex: 1, minWidth: 12, alignSelf: 'flex-end', marginBottom: 5, borderBottom: '1px dotted #dde8e6' }} />
+      {!(editing && editingName) && <span aria-hidden="true" style={{ flex: 1, minWidth: 12, alignSelf: 'flex-end', marginBottom: 5, borderBottom: '1px dotted #dde8e6' }} />}
 
       {!editing && parentThinks && (
         <span style={{ flexShrink: 0, fontSize: 10.5, color: 'var(--float-text-hint)' }} title="What the parent estimated">≈{parentThinks}</span>

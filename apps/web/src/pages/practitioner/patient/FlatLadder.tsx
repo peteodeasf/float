@@ -401,7 +401,7 @@ function LadderRow({
 
       {/* Carries the eye from the step to its score, so the two read as one thing however wide
           the row is — and the scores still line up in a column you can read down. */}
-      <span aria-hidden="true" style={{ flex: 1, minWidth: 12, alignSelf: 'flex-end', marginBottom: 7, borderBottom: '1px dotted #dde8e6' }} />
+      {!editingName && <span aria-hidden="true" style={{ flex: 1, minWidth: 12, alignSelf: 'flex-end', marginBottom: 7, borderBottom: '1px dotted #dde8e6' }} />}
 
       {/* Left of the score, so the score keeps its column: everything to its right is fixed width.
           A rung without one just has a longer dotted line. */}
