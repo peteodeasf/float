@@ -8,14 +8,22 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createActionPlan, getActionPlans, saveActionPlan, shareActionPlan, type ActionPlan, type PlanIn } from '../../../api/action_plans'
 import { getPatient } from '../../../api/patients'
+import { getPlanRungs, getTreatmentPlan } from '../../../api/treatment'
 import { btn } from '../../../components/ui/buttons'
 import { PlanEditor, PlanView } from './ActionPlanCard'
 import { card, range } from './actionPlanCardStyle'
+
+const LADDER_EMPTY = 'The ladder is empty. Add a rung before making an action plan.'
 
 export default function ActionPlansSection({ patientId }: { patientId: string }) {
   const qc = useQueryClient()
   const { data: plans } = useQuery({ queryKey: ['action-plans', patientId], queryFn: () => getActionPlans(patientId) })
   const { data: patient } = useQuery({ queryKey: ['patient', patientId], queryFn: () => getPatient(patientId) })
+  const { data: tp, isSuccess: tpLoaded } = useQuery({ queryKey: ['plan', patientId], queryFn: () => getTreatmentPlan(patientId) })
+  const { data: rungs } = useQuery({ queryKey: ['plan-rungs', tp?.id], queryFn: () => getPlanRungs(tp!.id), enabled: !!tp?.id })
+  // No new plan until the ladder has a rung (Peter, 2026-11-30). The server refuses it too.
+  const canMakeNew = !!rungs?.length
+  const ladderEmpty = rungs ? rungs.length === 0 : tpLoaded && !tp
   const childName = patient?.name?.split(' ')[0] || 'Child'
   // null: the view. 'new': a new plan. Otherwise the plan being edited.
   const [editing, setEditing] = useState<null | 'new' | ActionPlan>(null)
@@ -57,15 +65,15 @@ export default function ActionPlansSection({ patientId }: { patientId: string })
         ))}
         {current ? (
           <PlanView patientId={patientId} childName={childName} plan={current}
-            onEdit={() => setEditing(current)} onNew={onNew} />
+            onEdit={() => setEditing(current)} onNew={onNew} newDisabled={!canMakeNew} newTitle={ladderEmpty ? LADDER_EMPTY : undefined} />
         ) : drafts.length === 0 && (
           <div style={{ ...card, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <span className="text-sm font-semibold text-slate-700">Action plan</span>
-              {onNew && <button onClick={onNew} style={btn('primary', 'sm')}>+ New action plan</button>}
+              {onNew && <button onClick={onNew} disabled={!canMakeNew} style={{ ...btn('primary', 'sm'), opacity: canMakeNew ? 1 : 0.45 }}>+ New action plan</button>}
             </div>
             <p style={{ fontSize: 12, color: 'var(--float-text-hint)', margin: '10px 0 0' }}>
-              {closed.length > 0 ? 'No plan is running now.' : `None yet. Make one in the last part of the session, with ${childName}.`}
+              {ladderEmpty ? LADDER_EMPTY : closed.length > 0 ? 'No plan is running now.' : `None yet. Make one in the last part of the session, with ${childName}.`}
             </p>
           </div>
         )}

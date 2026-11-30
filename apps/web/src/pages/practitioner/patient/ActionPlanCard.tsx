@@ -47,6 +47,12 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { m
 const weekday = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const errText = (e: unknown) => (e as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail ?? "That didn't save. Try again."
 
+const CANNOT_SHARE = 'Every line needs text, and every exposure a High set-up'
+
+/** A line with nothing written on it yet. */
+const isBlank = (i: ItemIn) =>
+  (i.kind === 'parent_instruction' || i.kind === 'reward' || (i.kind === 'tool' && !i.tool_id)) && !(i.text ?? '').trim()
+
 type Group = { match: (i: { kind: string; parent_only?: boolean | null }) => boolean }
 const SECTIONS: { label: (child: string) => string; groups: Group[] }[] = [
   { label: c => `${c}'s work`, groups: [
@@ -91,8 +97,9 @@ function NoteField({ initial, onSave, onCancel }: { initial: string; onSave: (no
   )
 }
 
-export function PlanView({ patientId, childName, plan, onEdit, onNew, onShare, sharing, shareError }: {
+export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisabled, newTitle, onShare, sharing, shareError }: {
   patientId: string; childName: string; plan: ActionPlan; onEdit?: () => void; onNew?: () => void
+  newDisabled?: boolean; newTitle?: string
   /** A draft's Share with family. docs/plans/action-plan-drafts.md */
   onShare?: () => void; sharing?: boolean; shareError?: unknown
 }) {
@@ -108,6 +115,11 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, onShare, s
   const draft = plan.state === 'draft'
   const { data: experiments = [] } = useQuery({ queryKey: ['experiments', patientId], queryFn: () => getPatientExperiments(patientId), enabled: draft })
   const unready = draft ? plan.items.filter(i => i.kind === 'exposure' && i.avoidance_behavior_id && readinessOf(i.avoidance_behavior_id, experiments).tone !== 'ready') : []
+
+  // The same check the server makes when sharing (_share in action_plan_service.py).
+  const missing = (i: ActionPlanItem) => isBlank(i)
+    || (i.kind === 'exposure' && !i.avoidance_behavior_id) || (i.kind === 'accommodation' && !i.accommodation_behavior_id)
+  const canShare = !sharing && plan.items.length > 0 && unready.length === 0 && !plan.items.some(missing)
 
   const draftLine = (i: ActionPlanItem) => (
     <div key={i.id} style={{ borderBottom: '1px solid var(--float-surface-sunken)', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0' }}>
@@ -192,8 +204,9 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, onShare, s
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {onEdit && !closed && <button onClick={onEdit} style={btn('secondary', 'sm')}>Edit</button>}
-          {onShare && <button onClick={onShare} disabled={sharing} style={btn('primary', 'sm')}>{sharing ? 'Sharing…' : 'Share with family'}</button>}
-          {onNew && <button onClick={onNew} style={btn('primary', 'sm')}>+ New action plan</button>}
+          {onShare && <button onClick={onShare} disabled={!canShare} title={!sharing && !canShare ? CANNOT_SHARE : undefined}
+            style={{ ...btn('primary', 'sm'), opacity: canShare ? 1 : 0.45 }}>{sharing ? 'Sharing…' : 'Share with family'}</button>}
+          {onNew && <button onClick={onNew} disabled={newDisabled} title={newTitle} style={{ ...btn('primary', 'sm'), opacity: newDisabled ? 0.45 : 1 }}>+ New action plan</button>}
         </div>
       </div>
       <div style={{ padding: '14px 20px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -425,7 +438,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
   const canAdd = (t: ToolPage) => t.examples.length > 0 || !usedTools.has(t.id)
   const accChoices = accommodations.filter(a => !items.some(i => i.accommodation_behavior_id === a.id))
   const badDates = endsOn < startsOn
-  const emptyText = items.some(d => (d.kind === 'parent_instruction' || d.kind === 'reward' || (d.kind === 'tool' && !d.tool_id)) && !(d.text ?? '').trim())
+  const emptyText = items.some(isBlank)
   // On a draft, the exposures not yet set up with High confidence: they block sharing.
   const readiness = (d: Draft) => (isDraft && d.kind === 'exposure' && d.avoidance_behavior_id ? readinessOf(d.avoidance_behavior_id, experiments) : null)
   const unready = items.some(d => { const r = readiness(d); return r !== null && r.tone !== 'ready' })
@@ -477,7 +490,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
               Save draft
             </button>
           )}
-          <button disabled={!canShare} title={isDraft && !canShare ? 'Every line needs text, and every exposure a High set-up' : undefined}
+          <button disabled={!canShare} title={isDraft && !canShare ? CANNOT_SHARE : undefined}
             onClick={() => onSave({ starts_on: startsOn, ends_on: endsOn, items: body(), draft: false })}
             style={{ ...btn('primary', 'sm'), opacity: canShare ? 1 : 0.45 }}>
             {saving ? 'Saving…' : isDraft ? 'Save and share' : 'Save'}

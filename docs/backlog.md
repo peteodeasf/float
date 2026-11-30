@@ -1729,3 +1729,13 @@ Found in review 2026-11-29, from the code.
 - **What changes:** accept only lines on the plan in their app (`current_for_family`).
 - **How to tell it worked:** a test where a tick on an older or upcoming plan gets 404.
 - **Gate:** `/security-review`. **Depends on:** nothing.
+
+## Save and share stays on when a line's rung or accommodation was deleted `S`
+
+Found 2026-11-30 while fixing the draft card's Share with family button, from the code.
+
+- **Today:** the edit view's Save and share (`canShare` in `ActionPlanCard.tsx`) does not check for a
+  line whose rung or accommodation was deleted. The server refuses it after the click.
+- **What changes:** turn it off, as the draft card's Share with family does.
+- **How to tell it worked:** a test with such a line on a draft, where Save and share is off.
+- **Gate:** none. **Depends on:** nothing.
