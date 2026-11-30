@@ -8,7 +8,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  answerAccommodation, setCheckNote, tickItem,
+  answerAccommodation, deleteActionPlan, setCheckNote, tickItem,
   type ActionPlan, type ActionPlanItem, type ItemIn, type PlanIn, type Recording,
 } from '../../../api/action_plans'
 import {
@@ -17,7 +17,7 @@ import {
 } from '../../../api/treatment'
 import { listAccommodations } from '../../../api/accommodations'
 import { listTools, type ToolPage } from '../../../api/tools'
-import { btn } from '../../../components/ui/buttons'
+import { btn, iconBtn, menuItem, menuPanel } from '../../../components/ui/buttons'
 import { ANSWERS, answerInfo, type AccommodationAnswer } from '../../../lib/accommodationAnswers'
 import { SessionSetupSheet } from './SessionSetupSheet'
 import { RecordExposureSheet } from './RecordExposureSheet'
@@ -97,17 +97,34 @@ function NoteField({ initial, onSave, onCancel }: { initial: string; onSave: (no
   )
 }
 
-export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisabled, newTitle, onShare, sharing, shareError }: {
+export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisabled, newTitle, onShare, sharing, shareError, onDeleted, inFamilyApps }: {
   patientId: string; childName: string; plan: ActionPlan; onEdit?: () => void; onNew?: () => void
   newDisabled?: boolean; newTitle?: string
   /** A draft's Share with family. docs/plans/action-plan-drafts.md */
   onShare?: () => void; sharing?: boolean; shareError?: unknown
+  onDeleted?: () => void
+  /** The plan the family's apps show now, which can be one that has ended. */
+  inFamilyApps?: boolean
 }) {
   const qc = useQueryClient()
   const save = (p: ActionPlan) => qc.setQueryData<ActionPlan[]>(['action-plans', patientId], old => (old ?? [p]).map(x => (x.id === p.id ? p : x)))
   const tickMut = useMutation({ mutationFn: ({ id, done }: { id: string; done: boolean }) => tickItem(id, done), onSuccess: save })
   const answerMut = useMutation({ mutationFn: ({ id, answer }: { id: string; answer: AccommodationAnswer | null }) => answerAccommodation(id, answer), onSuccess: save })
   const noteMut = useMutation({ mutationFn: ({ id, note }: { id: string; note: string }) => setCheckNote(id, note), onSuccess: save })
+  // Deleting: behind ⋯ like a session note's Delete, then asks in place like a rung's Remove.
+  // Mockup agreed with Peter 2026-11-30: https://claude.ai/artifact/EGS1hueu6JwBK3N39pvHtd
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const deleteMut = useMutation({
+    mutationFn: () => deleteActionPlan(plan.id),
+    // Taken off the screen here, not by the refetch, which can fail after the delete has worked.
+    onSuccess: async () => {
+      await qc.cancelQueries({ queryKey: ['action-plans', patientId] })
+      qc.setQueryData<ActionPlan[]>(['action-plans', patientId], old => old?.filter(p => p.id !== plan.id))
+      onDeleted?.()
+      qc.invalidateQueries({ queryKey: ['action-plans', patientId] })
+    },
+  })
   const [noting, setNoting] = useState<string | null>(null)
   const [recording, setRecording] = useState<ActionPlanItem | null>(null)
   const closed = plan.state === 'closed'
@@ -189,7 +206,7 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
   )
 
   return (
-    <div style={{ ...card, overflow: 'hidden' }}>
+    <div style={card}>
       <div style={cardHeader}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="text-sm font-semibold text-slate-700">Action plan</span>
@@ -203,12 +220,34 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
               </>}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          {onEdit && !closed && <button onClick={onEdit} style={btn('secondary', 'sm')}>Edit</button>}
-          {onShare && <button onClick={onShare} disabled={!canShare} title={!sharing && !canShare ? CANNOT_SHARE : undefined}
+          {onEdit && !closed && <button onClick={onEdit} disabled={deleteMut.isPending} style={btn('secondary', 'sm')}>Edit</button>}
+          {onShare && <button onClick={onShare} disabled={!canShare || deleteMut.isPending} title={!sharing && !canShare ? CANNOT_SHARE : undefined}
             style={{ ...btn('primary', 'sm'), opacity: canShare ? 1 : 0.45 }}>{sharing ? 'Sharing…' : 'Share with family'}</button>}
-          {onNew && <button onClick={onNew} disabled={newDisabled} title={newTitle} style={{ ...btn('primary', 'sm'), opacity: newDisabled ? 0.45 : 1 }}>+ New action plan</button>}
+          {onNew && <button onClick={onNew} disabled={newDisabled || deleteMut.isPending} title={newTitle} style={{ ...btn('primary', 'sm'), opacity: newDisabled ? 0.45 : 1 }}>+ New action plan</button>}
+          <div style={{ position: 'relative' }}>
+            <button aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} disabled={sharing || deleteMut.isPending} onClick={() => setMenuOpen(o => !o)} style={iconBtn('sm')}>⋯</button>
+            {menuOpen && <>
+              <div onClick={() => setMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 10 }} />
+              <div style={{ ...menuPanel, zIndex: 11 }} role="menu">
+                <button role="menuitem" style={menuItem(true)} onClick={() => { setMenuOpen(false); setConfirmDelete(true) }}>Delete action plan</button>
+              </div>
+            </>}
+          </div>
         </div>
       </div>
+      {confirmDelete && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '10px 20px', borderBottom: '1px solid var(--float-border)' }}>
+          <span style={{ flex: '1 1 240px', fontSize: 13, color: 'var(--float-text)' }}>
+            {draft ? 'Delete this draft?' : inFamilyApps
+              ? "Delete this plan? It leaves the family's apps, and its ticks, answers and notes are deleted. Recorded exposures are kept."
+              : plan.state === 'upcoming' ? "Delete this plan? The family can't see it yet."
+              : 'Delete this plan? Its ticks, answers and notes are deleted. Recorded exposures are kept.'}
+          </span>
+          <button onClick={() => deleteMut.mutate()} disabled={deleteMut.isPending || sharing} style={btn('danger', 'sm')}>{deleteMut.isPending ? 'Deleting…' : 'Yes, delete'}</button>
+          <button onClick={() => { deleteMut.reset(); setConfirmDelete(false) }} disabled={deleteMut.isPending} style={btn('quiet', 'sm')}>Cancel</button>
+          {deleteMut.isError && <p role="alert" style={{ flexBasis: '100%', margin: 0, fontSize: 13, color: 'var(--float-danger)' }}>That didn't delete. Try again.</p>}
+        </div>
+      )}
       <div style={{ padding: '14px 20px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         {SECTIONS.map((sec, n) => {
           const items = sec.groups.flatMap(g => plan.items.filter(g.match))

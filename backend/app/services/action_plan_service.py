@@ -486,6 +486,14 @@ async def share_plan(db: AsyncSession, plan: ActionPlan) -> ActionPlan:
     return plan
 
 
+async def delete_plan(db: AsyncSession, plan: ActionPlan) -> None:
+    """The plan goes, with its lines, ticks, notes and answers. Recorded exposures are the child's own
+    and stay. An earlier plan keeps the end date it got when this one was shared.
+    Peter, 2026-11-30. docs/plans/action-plan-delete.md"""
+    await db.execute(delete(ActionPlan).where(ActionPlan.id == plan.id))
+    await db.commit()
+
+
 async def _share(db: AsyncSession, plan: ActionPlan) -> None:
     """Check every line as the family will see it, then share. Every exposure is checked for a High
     set-up here, since the family has not seen any of them yet. A shared plan still running when

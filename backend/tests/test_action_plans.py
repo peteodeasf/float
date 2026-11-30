@@ -4,8 +4,9 @@ docs/plans/action-plans-build.md
 """
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
+from app.models.action_plan import AccommodationAnswer, ActionPlanItem
 from app.models.experiment import AccommodationBehavior, Experiment
 from app.models.tool import Tool
 
@@ -331,3 +332,65 @@ async def test_saving_a_shared_plan_as_draft_does_not_hide_it(api, db):
     keep = [{**line, "id": item["id"]} for line, item in zip(_lines(f), plan["items"])]
     r = await api.put(f"/action-plans/{plan['id']}", json={"items": keep, "draft": True})
     assert r.status_code == 200 and r.json()["state"] == "current"
+
+
+# ── Deleting (docs/plans/action-plan-delete.md) ──
+
+async def _gone(db, model, where):
+    return (await db.execute(select(func.count()).select_from(model).where(where))).scalar() == 0
+
+
+async def test_deleting_a_shared_plan_takes_its_lines_and_answers_and_keeps_exposures(api, db):
+    f = await _family(db)
+    plan = await _create(api, f)
+    acc = _by_kind(plan, "accommodation")[0]
+    r = await api.put(f"/action-plan-items/{acc['id']}/answer", json={"answer": "mostly"})
+    assert r.status_code == 200, r.text
+    f["setup"].status = "completed"
+    await db.flush()
+
+    assert (await api.delete(f"/action-plans/{plan['id']}")).status_code == 204
+    assert (await api.get(f"/patients/{f['child'].id}/action-plans")).json() == []
+    assert await _gone(db, ActionPlanItem, ActionPlanItem.action_plan_id == plan["id"])
+    assert await _gone(db, AccommodationAnswer, AccommodationAnswer.action_plan_item_id == acc["id"])
+    assert not await _gone(db, Experiment, Experiment.id == f["setup"].id)
+    assert not await _gone(db, AccommodationBehavior, AccommodationBehavior.id == f["acc"].id)
+    api.sign_in_as(f["child"].user)
+    assert not (await api.get("/patient/action-plan")).json()
+    api.sign_in_as(f["parent"])
+    assert not (await api.get("/parent/action-plan")).json()
+
+
+async def test_deleting_the_current_plan_gives_the_family_the_one_before(api, db):
+    f = await _family(db)
+    first = await _create(api, f, starts_on=(date.today() - timedelta(days=3)).isoformat())
+    second = await _create(api, f)
+    assert (await api.delete(f"/action-plans/{second['id']}")).status_code == 204
+    left = (await api.get(f"/patients/{f['child'].id}/action-plans")).json()
+    assert [p["id"] for p in left] == [first["id"]]
+    assert left[0]["ends_on"] == date.today().isoformat()
+    api.sign_in_as(f["child"].user)
+    assert (await api.get("/patient/action-plan")).json()["id"] == first["id"]
+
+
+async def test_a_draft_and_a_closed_plan_can_be_deleted_and_a_new_one_made(api, db):
+    f = await _family(db)
+    closed = await _create(api, f, starts_on=(date.today() - timedelta(days=20)).isoformat(),
+                           ends_on=(date.today() - timedelta(days=10)).isoformat())
+    draft = await _create(api, f, draft=True)
+    for p in (closed, draft):
+        assert (await api.delete(f"/action-plans/{p['id']}")).status_code == 204
+    assert (await api.delete(f"/action-plans/{draft['id']}")).status_code == 404
+    await _create(api, f)
+
+
+async def test_only_a_clinician_who_may_see_the_child_can_delete_a_plan(api, db):
+    f = await _family(db)
+    plan = await _create(api, f)
+    same_practice = await make_practitioner(db, f["org"])
+    elsewhere = await make_practitioner(db, await make_org(db))
+    for user in (same_practice.user, elsewhere.user, f["child"].user, f["parent"]):
+        api.sign_in_as(user)
+        assert (await api.delete(f"/action-plans/{plan['id']}")).status_code in (401, 403, 404)
+    api.sign_in_as(f["clinician"].user)
+    assert len((await api.get(f"/patients/{f['child'].id}/action-plans")).json()) == 1

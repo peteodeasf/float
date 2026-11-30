@@ -6,6 +6,11 @@ import type { ActionPlan, ActionPlanItem } from '../../../api/action_plans'
 import type { PlannedExperiment } from '../../../api/treatment'
 
 const db = vi.hoisted(() => ({ experiments: [] as unknown[] }))
+const api = vi.hoisted(() => ({ deleteActionPlan: vi.fn() }))
+vi.mock('../../../api/action_plans', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../../api/action_plans')>()),
+  deleteActionPlan: api.deleteActionPlan,
+}))
 vi.mock('../../../api/treatment', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../api/treatment')>()),
   getPatientExperiments: async () => db.experiments,
@@ -72,5 +77,38 @@ describe("a draft's Share with family button", () => {
   it('is on for complete lines, including a Library tool with no wording of its own', () => {
     expect(show(item({}), item({ id: 't1', kind: 'tool', label: 'Mottos', text: null, tool_id: 't' }),
       item({ id: 'a1', kind: 'accommodation', label: 'Ordering for them', text: null, accommodation_behavior_id: 'a' }))).toBeEnabled()
+  })
+})
+
+describe('deleting a plan', () => {
+  const openMenu = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete action plan' }))
+  }
+  beforeEach(() => { api.deleteActionPlan.mockReset() })
+
+  it('asks first, and Cancel deletes nothing', () => {
+    show(item({}))
+    openMenu()
+    expect(screen.getByText('Delete this draft?')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByText('Delete this draft?')).toBeNull()
+    expect(api.deleteActionPlan).not.toHaveBeenCalled()
+  })
+
+  it('deletes this plan on Yes', async () => {
+    api.deleteActionPlan.mockResolvedValue(undefined)
+    show(item({}))
+    openMenu()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    await waitFor(() => expect(api.deleteActionPlan).toHaveBeenCalledWith('p1'))
+  })
+
+  it('says so when it fails', async () => {
+    api.deleteActionPlan.mockRejectedValue(new Error('no'))
+    show(item({}))
+    openMenu()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("That didn't delete. Try again.")
   })
 })
