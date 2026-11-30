@@ -150,6 +150,15 @@ async def share_action_plan(
     return await _one(db, plan)
 
 
+@router.delete("/action-plans/{action_plan_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_action_plan(
+    db: AsyncSession = Depends(get_db),
+    plan: ActionPlan = Depends(get_permitted_action_plan),
+):
+    """Any plan: a draft, the current one or a closed one."""
+    await svc.delete_plan(db, plan)
+
+
 @router.put("/action-plan-items/{item_id}/tick")
 async def clinician_tick(
     data: TickIn,

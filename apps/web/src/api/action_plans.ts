@@ -112,6 +112,11 @@ export const saveActionPlan = async (planId: string, body: PlanIn): Promise<Acti
 export const shareActionPlan = async (planId: string): Promise<ActionPlan> =>
   (await apiClient.post(`/action-plans/${planId}/share`)).data
 
+/** Its lines, ticks, notes and answers go with it. Recorded exposures stay. */
+export const deleteActionPlan = async (planId: string): Promise<void> => {
+  await apiClient.delete(`/action-plans/${planId}`)
+}
+
 export const tickItem = async (itemId: string, done: boolean): Promise<ActionPlan> =>
   (await apiClient.put(`/action-plan-items/${itemId}/tick`, { done })).data
 

@@ -46,6 +46,8 @@ export default function ActionPlansSection({ patientId }: { patientId: string })
   const shared = plans.filter(p => p.state !== 'draft')
   // Newest first, so when one plan ends the day the next begins, the new one is current.
   const current = shared.find(p => p.state === 'current') ?? shared.find(p => p.state === 'upcoming') ?? null
+  // What the family's apps show: the newest that has started, even one that has ended.
+  const familyPlan = shared.find(p => p.state !== 'upcoming')
   // Everything but the one shown above: closed plans, and one that ended today when a new one began.
   const closed = shared.filter(p => p.id !== current?.id)
   // One draft at a time: New is offered only when there is none to finish.
@@ -64,7 +66,7 @@ export default function ActionPlansSection({ patientId }: { patientId: string })
             shareError={shareMut.variables === d.id ? shareMut.error : null} />
         ))}
         {current ? (
-          <PlanView patientId={patientId} childName={childName} plan={current}
+          <PlanView key={current.id} patientId={patientId} childName={childName} plan={current} inFamilyApps={current.id === familyPlan?.id}
             onEdit={() => setEditing(current)} onNew={onNew} newDisabled={!canMakeNew} newTitle={ladderEmpty ? LADDER_EMPTY : undefined} />
         ) : drafts.length === 0 && (
           <div style={{ ...card, padding: 20 }}>
@@ -97,7 +99,7 @@ export default function ActionPlansSection({ patientId }: { patientId: string })
                     <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--float-text-secondary)', background: 'var(--float-surface-sunken)', borderRadius: 'var(--float-radius-pill)', padding: '2px 8px' }}>Closed</span>
                     <span style={{ marginLeft: 'auto', color: 'var(--float-text-hint)' }} aria-hidden="true">{open ? '▾' : '›'}</span>
                   </button>
-                  {open && <div style={{ margin: '8px 0' }}><PlanView patientId={patientId} childName={childName} plan={p} /></div>}
+                  {open && <div style={{ margin: '8px 0' }}><PlanView patientId={patientId} childName={childName} plan={p} inFamilyApps={p.id === familyPlan?.id} onDeleted={() => setOpenClosed(null)} /></div>}
                 </div>
               )
             })}
