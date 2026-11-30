@@ -288,6 +288,19 @@ async def unanswered_accommodations(db: AsyncSession, plan: ActionPlan, parent_i
 
 # ── Saving a plan whole ──────────────────────────────────────────────────────
 
+def _ladder_rung_ids(patient_id: uuid.UUID):
+    """The ids of the rungs on this child's ladder."""
+    tp_ids = select(TreatmentPlan.id).where(TreatmentPlan.patient_id == patient_id)
+    return (
+        select(AvoidanceBehavior.id)
+        .outerjoin(TriggerSituation, TriggerSituation.id == AvoidanceBehavior.trigger_situation_id)
+        .where(AvoidanceBehavior.behavior_type.in_(LADDER_TYPES), or_(
+            AvoidanceBehavior.treatment_plan_id.in_(tp_ids),
+            TriggerSituation.treatment_plan_id.in_(tp_ids),
+        ))
+    )
+
+
 async def _check_item(db: AsyncSession, patient_id: uuid.UUID, kind: str, data: dict, *, new: bool,
                       complete: bool = True) -> None:
     """A link must point at this child's own rung or accommodation, or a published page.
@@ -303,13 +316,7 @@ async def _check_item(db: AsyncSession, patient_id: uuid.UUID, kind: str, data: 
         if not rid:
             raise HTTPException(status_code=422, detail="Pick a step from the ladder")
         ok = (await db.execute(
-            select(AvoidanceBehavior.id)
-            .outerjoin(TriggerSituation, TriggerSituation.id == AvoidanceBehavior.trigger_situation_id)
-            .where(AvoidanceBehavior.id == rid, AvoidanceBehavior.behavior_type.in_(LADDER_TYPES), or_(
-                AvoidanceBehavior.treatment_plan_id.in_(tp_ids),
-                TriggerSituation.treatment_plan_id.in_(tp_ids),
-            ))
-        )).scalar_one_or_none()
+            _ladder_rung_ids(patient_id).where(AvoidanceBehavior.id == rid))).scalar_one_or_none()
         if ok is None:
             raise _404("Step")
         # An exposure goes on the plan only once it is set up with the child's confidence High
@@ -425,15 +432,7 @@ def _dates(starts_on: date | None, ends_on: date | None) -> tuple[date, date]:
 
 async def _has_rung(db: AsyncSession, patient_id: uuid.UUID) -> bool:
     """A new plan needs at least one rung on the child's ladder (Peter, 2026-11-30)."""
-    tp_ids = select(TreatmentPlan.id).where(TreatmentPlan.patient_id == patient_id)
-    return (await db.execute(
-        select(AvoidanceBehavior.id)
-        .outerjoin(TriggerSituation, TriggerSituation.id == AvoidanceBehavior.trigger_situation_id)
-        .where(AvoidanceBehavior.behavior_type.in_(LADDER_TYPES), or_(
-            AvoidanceBehavior.treatment_plan_id.in_(tp_ids),
-            TriggerSituation.treatment_plan_id.in_(tp_ids),
-        )).limit(1)
-    )).first() is not None
+    return (await db.execute(_ladder_rung_ids(patient_id).limit(1))).first() is not None
 
 
 async def create_plan(db: AsyncSession, patient_id: uuid.UUID, org_id: uuid.UUID, practitioner_id: uuid.UUID,
