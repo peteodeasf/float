@@ -25,6 +25,12 @@ Float admin) writes them, in the admin app.
 - **The family apps' screens wait for the redesign** around action plans. This build gives them the
   data (list, page, opened) but not new screens. Their action plan shows the name and summary.
 
+## Library link on the action plan (Peter, 2026-11-30)
+
+In the clinician app, a plan's tool or strategy links to its Library page, in a new tab, on the plan
+and in the edit view. A written-in tool, or a page unpublished since, has no link. The parent and
+patient apps have no screen to read a page on, so they get no link until the redesign.
+
 ## Data
 
 - `tools` (from #147) gains `kind`, `audience`, `summary` (was `description`), `blocks` (a JSON
