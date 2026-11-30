@@ -6,7 +6,8 @@
  * data-walkthrough="<that name>". A step whose control is not on the screen gets no Show me.
  */
 
-export type Step = { title: string; body: string; show?: string }
+/** `id`: a step Float can see the state of (walkthroughProgress.ts). Keep it when rewording or moving the step. */
+export type Step = { id?: string; title: string; body: string; show?: string }
 
 export type Walkthrough = {
   title: string
@@ -20,7 +21,7 @@ export type Walkthrough = {
 }
 
 export type WalkthroughId =
-  | 'monitoring' | 'sessions' | 'ladder' | 'accommodations' | 'progress' | 'chat' | 'summary' | 'access'
+  | 'monitoring' | 'sessions' | 'ladder' | 'accommodations' | 'action-plan' | 'progress' | 'chat' | 'summary' | 'access'
 
 
 export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
@@ -30,10 +31,10 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     before: "The parents' names and emails from the patient record fill in the form for you. An email is optional.",
     steps: [
       { title: 'Check the parents', body: 'Each parent has a row with a label and an email. If a parent will get the link by text or in person, leave their email blank.', show: 'parent-email' },
-      { title: 'Create the form', body: 'Click Create monitoring form. Float emails each parent who has an email.', show: 'create-form' },
-      { title: "Share each parent's link", body: 'Each parent has their own link. Click Copy link and paste it into a text or email.', show: 'copy-link' },
-      { title: 'See who has opened it', body: "Each parent's row says Opened or Not opened yet. It also says how many days ago the form was sent.", show: 'opened' },
-      { title: 'Read the observations', body: 'Under Observations, each entry shows which parent added it. If the parent recorded or typed a quick note, click it to read their own words.', show: 'observations' },
+      { id: 'create', title: 'Create the form', body: 'Click Create monitoring form. Float emails each parent who has an email.', show: 'create-form' },
+      { id: 'share', title: "Share each parent's link", body: 'Each parent has their own link. Click Copy link and paste it into a text or email.', show: 'copy-link' },
+      { id: 'opened', title: 'See who has opened it', body: "Each parent's row says Opened or Not opened yet. It also says how many days ago the form was sent.", show: 'opened' },
+      { id: 'observations', title: 'Read the observations', body: 'Under Observations, each entry shows which parent added it. If the parent recorded or typed a quick note, click it to read their own words.', show: 'observations' },
     ],
     seesLabel: 'What the parent sees',
     sees: 'An email asking them to keep a short monitoring diary for about a week, about 5 minutes a day, with an Open monitoring form button. The link needs no login. For seven days they get an evening email at 7pm asking "Anything come up with [child] today?". It is skipped on days they already added something.',
@@ -53,7 +54,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
       { title: 'Record a session', body: 'Click Record session. The first time, record who agreed to the recording and click Continue. Then choose who is in the session and click Start recording.', show: 'record-session' },
       { title: 'Stop the recording', body: 'Use Pause and Resume as needed. When the session ends, click Stop and save.' },
       { title: 'Check the draft', body: 'While Float writes up the session, a Recording row shows here. The note then appears marked "Draft · from a recording". Click Transcript to read it. Click a speaker\'s name to change who they are.', show: 'transcript' },
-      { title: 'Approve the draft', body: 'Click Approve note. Or click …, then Edit, change the note, and click Update and approve.', show: 'approve-note' },
+      { id: 'approve', title: 'Approve the draft', body: 'Click Approve note. Or click …, then Edit, change the note, and click Update and approve.', show: 'approve-note' },
     ],
     seesLabel: 'What the family sees',
     sees: 'Nothing. Notes, recordings and transcripts are only in the clinician app.',
@@ -69,11 +70,11 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     for: "The child's steps toward the situations they avoid, easiest first, each with a Fear Level. Exposures are set up from here.",
     before: 'Situations from monitoring. You can write rungs before you meet the child.',
     steps: [
-      { title: 'Build the ladder', body: 'Edit ladder opens a conversation that works through the rungs with the child. ⛶ Full screen opens the same conversation as session mode.', show: 'edit-ladder' },
-      { title: 'Check each Fear Level', body: '1 to 10. Click the number to change it. The ladder sorts easiest first.', show: 'fear-level' },
-      { title: 'Do the downward arrow on a rung', body: "Do it with the child. The button shows a tick when it's done.", show: 'downward-arrow' },
-      { title: 'Set up an exposure', body: 'Set it up opens full screen so the child can see it. The child answers, you type. You can leave the day for the child to pick at home.', show: 'set-it-up' },
-      { title: 'Make the ladder visible to the child', body: "The switch puts the whole ladder in the child's app. It needs at least one rung.", show: 'visible-to-patient' },
+      { id: 'build', title: 'Build the ladder', body: 'Edit ladder opens a conversation that works through the rungs with the child. ⛶ Full screen opens the same conversation as session mode.', show: 'edit-ladder' },
+      { id: 'fear-level', title: 'Check each Fear Level', body: '1 to 10. Click the number to change it. The ladder sorts easiest first.', show: 'fear-level' },
+      { id: 'arrow', title: 'Do the downward arrow on a rung', body: "Do it with the child. The button shows a tick when it's done.", show: 'downward-arrow' },
+      { id: 'set-up', title: 'Set up an exposure', body: 'Set it up opens full screen so the child can see it. The child answers, you type. You can leave the day for the child to pick at home.', show: 'set-it-up' },
+      { id: 'visible', title: 'Make the ladder visible to the child', body: "The switch puts the whole ladder in the child's app. It needs at least one rung.", show: 'visible-to-patient' },
     ],
     seesLabel: 'What the child sees',
     sees: "Nothing until the switch is on. An exposure you set up shows in the child's app, waiting for a day if you left it open.",
@@ -89,9 +90,9 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     before: 'A treatment plan, made on the Ladder tab. The situations on the ladder appear here.',
     steps: [
       { title: 'Open the editor', body: 'Edit plan shows each situation as a card. Open one to add, edit or remove accommodations. Before there are any, the button says Build plan.', show: 'build-plan' },
-      { title: 'Add an accommodation', body: 'Type what the parent does, enter a Fear Level and click Add.', show: 'add-accommodation' },
+      { id: 'add', title: 'Add an accommodation', body: 'Type what the parent does, enter a Fear Level and click Add.', show: 'add-accommodation' },
       { title: 'Add from monitoring', body: 'Under "From monitoring — tap to add", tap a suggestion to add it. Some show the parent\'s own estimate.', show: 'from-monitoring' },
-      { title: 'Rate with the child', body: 'Child ratings opens a full-screen sheet. Ask the child how hard it would be if the parent stopped each one, and type what they say.', show: 'child-ratings' },
+      { id: 'child-ratings', title: 'Rate with the child', body: 'Child ratings opens a full-screen sheet. Ask the child how hard it would be if the parent stopped each one, and type what they say.', show: 'child-ratings' },
       { title: 'Save', body: 'Save plan closes the editor. Each change is saved as you make it.', show: 'save-plan' },
     ],
     seesLabel: 'What the parent sees',
@@ -103,13 +104,33 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     ],
   },
 
+  'action-plan': {
+    title: 'How the action plan works',
+    for: 'What the family works on until the next session: exposures, tools, accommodations, how the parents can help, and rewards.',
+    before: 'At least one rung on the ladder.',
+    steps: [
+      { id: 'start', title: 'Start a plan', body: 'Click + New action plan and set its dates.' },
+      { id: 'fill', title: 'Fill it in', body: 'Add lines under each section. Save draft keeps it unfinished, and the family cannot see it.' },
+      { id: 'share', title: 'Share it', body: 'Share with family, or Save and share. Every line needs text, and every exposure has to be set up with High confidence.' },
+      { title: 'Check in on it', body: 'Tick what was done, record exposures, and answer how each accommodation went. + Note adds a note only you see.' },
+      { title: 'Look back', body: 'Earlier action plans lists the ones that ended.' },
+    ],
+    seesLabel: 'What the family sees',
+    sees: 'Nothing while it is a draft. Once shared, the child sees their own lines and any instruction you share with them, and each parent sees the whole plan. Saving a shared plan updates their copy straight away.',
+    know: [
+      'One draft at a time. + New action plan comes back once the draft is shared.',
+      'When a new plan is shared, the one still running ends the day the new one starts.',
+      'An exposure is done by recording it, not by ticking it.',
+    ],
+  },
+
   progress: {
     title: 'How progress works',
     for: 'How the family got on with the action plan: each exposure, the to-dos, the parent and the rewards.',
     before: 'An action plan shared with the family, with exposures on it.',
     steps: [
       { title: 'This plan or All plans', body: 'This plan is the one running now. All plans puts every plan side by side.', show: 'progress-switch' },
-      { title: 'Read each exposure', body: 'A column per day it was scheduled or done: ✓ done, ◐ tried but too hard, ✗ not done, ○ coming up. Below: Fear Level and Belief before and after, and whether the feared outcome happened.' },
+      { id: 'exposures', title: 'Read each exposure', body: 'A column per day it was scheduled or done: ✓ done, ◐ tried but too hard, ✗ not done, ○ coming up. Below: Fear Level and Belief before and after, and whether the feared outcome happened.' },
       { title: 'Check the rest of the plan', body: "The child's to-dos, the parent's accommodations with each answer and who gave it, and whether each reward was given." },
       { title: 'Switch the graph', body: 'Progress over time has one line per situation. Choose Belief in Prediction or Fear Level.', show: 'graph-metric' },
     ],
@@ -144,7 +165,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     for: "A summary of the case, written by AI from the parents' monitoring and your approved session notes.",
     before: 'At least 3 monitoring entries or one approved session note.',
     steps: [
-      { title: 'Let it update', body: 'It updates by itself when a parent adds an observation, or when you approve a session note. While it runs, the current summary stays on screen.' },
+      { id: 'update', title: 'Let it update', body: 'It updates by itself when a parent adds an observation, or when you approve a session note. While it runs, the current summary stays on screen.' },
       { title: 'Update it yourself', body: 'Click AI Refresh to update it now. Last updated shows when it was last written.', show: 'ai-refresh' },
       { title: 'Read the situations', body: 'Situations lists each situation with its Fear Level, lowest first.' },
       { title: 'Read the other sections', body: 'Parental responses, safety and avoidance behaviors, treatment targets and notes from sessions. A section only shows when it has items.' },
@@ -164,9 +185,9 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     for: 'Who can sign in for this patient. Teen and Parent invite the family to their apps. Clinician sets which clinicians at your practice can open the record.',
     before: "The parent's permission to invite the child. An email for each person.",
     steps: [
-      { title: 'Invite the child', body: 'Click Teen. If it says "Awaiting parent consent", click "Record consent (obtained offline)" once you have it. Enter the child\'s email and click Send invite.', show: 'teen-access' },
-      { title: 'Invite a parent', body: 'Click Parent, enter an email under "Invite another parent" and click Invite parent. Repeat for a second parent.', show: 'invite-parent' },
-      { title: 'Check the parents', body: 'Each parent shows "Has signed in" or "Has not signed in yet". Remove takes a parent off this child.', show: 'remove-parent' },
+      { id: 'child', title: 'Invite the child', body: 'Click Teen. If it says "Awaiting parent consent", click "Record consent (obtained offline)" once you have it. Enter the child\'s email and click Send invite.', show: 'teen-access' },
+      { id: 'parent', title: 'Invite a parent', body: 'Click Parent, enter an email under "Invite another parent" and click Invite parent. Repeat for a second parent.', show: 'invite-parent' },
+      { id: 'signed-in', title: 'Check the parents', body: 'Each parent shows "Has signed in" or "Has not signed in yet". Remove takes a parent off this child.', show: 'remove-parent' },
       { title: 'Choose what parents can see', body: 'Tick "Parents can see the child\'s progress". The child\'s ratings of the accommodations are a separate tick.', show: 'share-progress' },
       { title: 'Manage clinicians', body: 'Click Clinician to see who can open this patient, and to add or remove a colleague.', show: 'clinician-access' },
     ],
@@ -181,6 +202,8 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
 
 /** The control a step points at, if it is on the screen now. */
 export function findTarget(id: string): HTMLElement | null {
-  const el = document.querySelector<HTMLElement>(`[data-walkthrough="${id}"]`)
+  // Where a control repeats, one per rung, the first that still needs doing.
+  const el = document.querySelector<HTMLElement>(`[data-walkthrough="${id}"][data-todo="true"]`)
+    ?? document.querySelector<HTMLElement>(`[data-walkthrough="${id}"]`)
   return el && el.getClientRects().length > 0 ? el : null
 }

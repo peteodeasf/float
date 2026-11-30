@@ -6,16 +6,18 @@ import {
   getTreatmentPlan, getTriggers, createTreatmentPlan, createTrigger,
   updatePlanNickname, updateTrigger, deleteTrigger,
   getSituationDownwardArrow,
-  getPatientExperiments, searchSituationLibrary, getPlanRungs, getBehaviors, type DownwardArrow
+  getPatientExperiments, searchSituationLibrary, getPlanRungs, getBehaviors, listPatientDownwardArrows, type DownwardArrow
 } from '../../api/treatment'
 import { getMonitoringForm, sendMonitoringForm, getMonitoringReport, generatePreliminaryReport, getCaseSummaryStatus, type SendMonitoringFormParams } from '../../api/monitoring'
 import MonitoringLog from '../../components/practitioner/MonitoringLog'
 import GuidePanel from '../../components/practitioner/GuidePanel'
-import { HowThisWorksLink } from '../../components/practitioner/Walkthrough'
+import { HowThisWorksLink, WalkthroughFlag } from '../../components/practitioner/Walkthrough'
 import { WALKTHROUGHS, type WalkthroughId } from '../../lib/walkthroughs'
+import { progressFor, type Facts, type Place } from '../../lib/walkthroughProgress'
+import { getActionPlans } from '../../api/action_plans'
 import { listAccommodations } from '../../api/accommodations'
 import InfoDot from '../../components/practitioner/InfoDot'
-import { guideFor, INFO, type GuideInput } from '../../lib/clinicianGuide'
+import { canBuildSummary, guideFor, INFO, type GuideInput } from '../../lib/clinicianGuide'
 import { getSessionNotes, createSessionNote, updateSessionNote, deleteSessionNote, type SessionNote, type SessionParticipant } from '../../api/session_notes'
 import { mergeCaseSummary, type SummaryItem } from '../../lib/caseSummary'
 import { getGuideTicks, updateGuideTicks, type GuideTicks } from '../../api/guide'
@@ -371,7 +373,7 @@ export default function PatientPage() {
   const skipNextFormulationSaveRef = useRef(false)
   const formulationSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const { data: formulation } = useQuery({
+  const { data: formulation, isSuccess: summaryKnown } = useQuery({
     queryKey: ['formulation', patientId],
     queryFn: () => fetchFormulation(patientId!),
     enabled: !!patientId,
@@ -467,11 +469,11 @@ export default function PatientPage() {
       queryClient.invalidateQueries({ queryKey: ['patients'] })
     },
   })
-  const { data: plan } = useQuery({ queryKey: ['plan', patientId], queryFn: () => getTreatmentPlan(patientId!), enabled: !!patientId })
-  const { data: rawTriggers } = useQuery({ queryKey: ['triggers', plan?.id], queryFn: () => getTriggers(plan!.id), enabled: !!plan?.id })
+  const { data: plan, isSuccess: planKnown } = useQuery({ queryKey: ['plan', patientId], queryFn: () => getTreatmentPlan(patientId!), enabled: !!patientId })
+  const { data: rawTriggers, isSuccess: triggersKnown } = useQuery({ queryKey: ['triggers', plan?.id], queryFn: () => getTriggers(plan!.id), enabled: !!plan?.id })
   // Placeholder situations (e.g. the parent-DA anchor) are filtered out of every situation list/count
   const triggers = useMemo(() => rawTriggers?.filter(t => !t.is_placeholder), [rawTriggers])
-  const { data: monitoringForm } = useQuery({ queryKey: ['monitoring-form', patientId], queryFn: () => getMonitoringForm(patientId!), enabled: !!patientId })
+  const { data: monitoringForm, isSuccess: formKnown } = useQuery({ queryKey: ['monitoring-form', patientId], queryFn: () => getMonitoringForm(patientId!), enabled: !!patientId })
   // Prefill the two recipient rows from the patient's parent contacts (only matters before a form
   // exists). Label defaults to the parent's name, or "Parent 1" / "Parent 2".
   useEffect(() => {
@@ -482,10 +484,10 @@ export default function PatientPage() {
       email: contacts[i]?.email || '',
     })))
   }, [patient?.parent_contacts, monitoringForm])
-  const { data: sessionNotes } = useQuery({ queryKey: ['session-notes', patientId], queryFn: () => getSessionNotes(patientId!), enabled: !!patientId })
-  const { data: guideTicks, isLoading: guideTicksLoading } = useQuery({ queryKey: ['guide-ticks', patientId], queryFn: () => getGuideTicks(patientId!), enabled: !!patientId })
+  const { data: sessionNotes, isSuccess: notesKnown } = useQuery({ queryKey: ['session-notes', patientId], queryFn: () => getSessionNotes(patientId!), enabled: !!patientId })
+  const { data: guideTicks, isSuccess: ticksKnown, isLoading: guideTicksLoading } = useQuery({ queryKey: ['guide-ticks', patientId], queryFn: () => getGuideTicks(patientId!), enabled: !!patientId })
   const { data: messages } = useQuery({ queryKey: ['messages', patientId], queryFn: () => getMessages(patientId!), enabled: !!patientId, refetchInterval: 5000, refetchIntervalInBackground: true, refetchOnWindowFocus: true })
-  const { data: parents = [] } = useQuery({ queryKey: ['parents', patientId], queryFn: () => listParents(patientId!), enabled: !!patientId })
+  const { data: parents = [], isSuccess: parentsKnown } = useQuery({ queryKey: ['parents', patientId], queryFn: () => listParents(patientId!), enabled: !!patientId })
   // Opening a different patient goes back to the child's thread: a parent id from the last patient
   // is not a parent of this one (the server refuses it, but the panel should not ask).
   useEffect(() => { setMsgThread('teen') }, [patientId])
@@ -505,7 +507,7 @@ export default function PatientPage() {
     const el = messagesScrollRef.current
     if (el) el.scrollTop = el.scrollHeight
   }, [messages?.length, parentMessages?.length, msgThread])
-  const { data: patientExperiments, isLoading: experimentsLoading } = useQuery({ queryKey: ['experiments', patientId], queryFn: () => getPatientExperiments(patientId!), enabled: !!patientId })
+  const { data: patientExperiments, isSuccess: experimentsKnown, isLoading: experimentsLoading } = useQuery({ queryKey: ['experiments', patientId], queryFn: () => getPatientExperiments(patientId!), enabled: !!patientId })
   // For the clinician guide. docs/plans/clinician-guide.md
   const [guideOpen, setGuideOpen] = useState(false)
   const closeGuide = useCallback(() => setGuideOpen(false), [])
@@ -513,7 +515,7 @@ export default function PatientPage() {
   const [walkthroughId, setWalkthroughId] = useState<WalkthroughId | null>(null)
   // null opens the guide.
   const openPanel = (id: WalkthroughId | null) => { setWalkthroughId(id); setGuideOpen(true) }
-  const { data: guideRungs, isLoading: rungsLoading } = useQuery({ queryKey: ['plan-rungs', plan?.id], queryFn: () => getPlanRungs(plan!.id), enabled: !!plan?.id })
+  const { data: guideRungs, isSuccess: rungsKnown, isLoading: rungsLoading } = useQuery({ queryKey: ['plan-rungs', plan?.id], queryFn: () => getPlanRungs(plan!.id), enabled: !!plan?.id })
   const { data: guideReport } = useQuery({ queryKey: ['monitoring-report', patientId], queryFn: () => getMonitoringReport(patientId!), enabled: !!patientId && (monitoringForm?.entries_count ?? 0) > 0 })
   // The behaviors written under each situation (not rungs: a rung is a sub-situation or a
   // combination). Same key as the behavior panel, so they share one fetch.
@@ -521,8 +523,11 @@ export default function PatientPage() {
     queries: (triggers ?? []).map(t => ({ queryKey: ['behaviors', t.id], queryFn: () => getBehaviors(t.id) })),
   })
   // Same key as the parents' plan panel, so the two share one fetch.
-  const { data: guideAccommodations, isLoading: accommodationsLoading } = useQuery({ queryKey: ['accommodations', plan?.id], queryFn: () => listAccommodations(plan!.id), enabled: !!plan?.id })
+  const { data: guideAccommodations, isSuccess: accommodationsKnown, isLoading: accommodationsLoading } = useQuery({ queryKey: ['accommodations', plan?.id], queryFn: () => listAccommodations(plan!.id), enabled: !!plan?.id })
   const guideTick = useGuideTick(patientId)
+  // Same keys as the ladder and the Action plan sub-tab. Read only while "How this works" needs them.
+  const { data: patientArrows, isSuccess: arrowsKnown } = useQuery({ queryKey: ['patient-arrows', patientId], queryFn: () => listPatientDownwardArrows(patientId!), enabled: !!patientId && guideOpen && walkthroughId === 'ladder' })
+  const { data: actionPlans, isSuccess: actionPlansKnown } = useQuery({ queryKey: ['action-plans', patientId], queryFn: () => getActionPlans(patientId!), enabled: !!patientId && guideOpen && (walkthroughId === 'action-plan' || walkthroughId === 'progress') })
 
   // Fetch DA status for every trigger situation (incl. the placeholder, so the parent DA is captured)
   const triggerIds = (rawTriggers ?? []).map(t => t.id)
@@ -1019,8 +1024,7 @@ export default function PatientPage() {
   )
 
   // AI Refresh reads the monitoring log once it has 3 entries, and any approved session note.
-  const hasApprovedNote = (sessionNotes ?? []).some(n => !n.is_draft && n.content.trim())
-  const canRefresh = (monitoringForm?.entries_count ?? 0) >= 3 || hasApprovedNote
+  const canRefresh = canBuildSummary(monitoringForm?.entries_count ?? 0, sessionNotes ?? [])
 
 
   // The Case Summary sections: monitoring's, with each analyzed session's additions merged in and
@@ -1057,8 +1061,39 @@ export default function PatientPage() {
     entries: (guideReport?.entries ?? []).map(e => ({ situation: e.situation, who: e.recipient_label, fear: e.fear_thermometer })),
   }
   const guide = guideFor(guideInput)
+  // What "How this works" reads. A fact is left out until it has loaded, and if loading it failed.
+  // With no plan there is nothing to load, so the plan's lists are known to be empty.
+  const noPlan = planKnown && !plan
+  const facts: Facts = {
+    childName: patient?.name ?? '',
+    form: formKnown ? monitoringForm ?? null : undefined,
+    hasCaseSummary: summaryKnown ? !!preliminaryReport : undefined,
+    notes: notesKnown ? sessionNotes ?? [] : undefined,
+    situations: noPlan || triggersKnown ? triggers ?? [] : undefined,
+    rungs: noPlan || rungsKnown ? rungRows : undefined,
+    arrows: arrowsKnown ? patientArrows ?? [] : undefined,
+    experiments: experimentsKnown ? experiments : undefined,
+    ladderVisible: planKnown ? !!plan?.ladder_active : undefined,
+    accommodations: noPlan || accommodationsKnown ? accommodationRows : undefined,
+    plans: actionPlansKnown ? actionPlans ?? [] : undefined,
+    access: patient ? { invitedAt: patient.teen_invited_at ?? null, consentAt: patient.child_connect_consent_at ?? null } : undefined,
+    parents: parentsKnown ? parents : undefined,
+    ticks: ticksKnown ? guideTicks ?? {} : undefined,
+  }
+  const goTo = (place: Place) => {
+    closeGuide()
+    if (place === 'access') { setAccessFocus('teen'); setShowTeenAccess(true); return }
+    if (place === 'monitoring') { setActiveTab('monitoring'); return }
+    setPlanSubTab(place)
+    setActiveTab('plan')
+  }
   // Until these load, the guide would place the patient too early and then jump.
   const guideReady = !guideTicksLoading && !experimentsLoading && !rungsLoading && !accommodationsLoading && !guideBehaviors.some(q => q.isLoading)
+  const flagLine = (id: WalkthroughId) => {
+    const flag = progressFor(id, facts)?.flag
+    return flag ? <WalkthroughFlag flag={flag} onGo={goTo} onSkip={key => guideTick.mutate({ key, value: true })} /> : null
+  }
+  const ladderFlagLine = flagLine('ladder')
   const caseSummarySections = preliminaryReport && summary ? (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {summary.situations.length > 0 && (
@@ -1294,6 +1329,7 @@ export default function PatientPage() {
           triggers={triggers ?? []}
           ladderActive={!!plan.ladder_active}
           recommendedRungId={plan.recommended_rung_id ?? null}
+          flag={ladderFlagLine}
           onStartConversation={() => { sortNextTime(); setPlanView('conversation') }}
         />
       )}
@@ -1427,6 +1463,7 @@ export default function PatientPage() {
     </div>
   ) : (
     <div style={{ ...cardStyle, textAlign: 'center' }}>
+      <div style={{ textAlign: 'left' }}>{ladderFlagLine}</div>
       <p className="text-sm text-slate-500" style={{ marginBottom: '4px' }}>No treatment plan yet</p>
       <p className="text-xs text-slate-400" style={{ marginBottom: '12px' }}>Create one to start configuring trigger situations</p>
       <Button kind="primary" onClick={() => createPlanMut.mutate()} disabled={createPlanMut.isPending}>{createPlanMut.isPending ? 'Creating...' : 'Create treatment plan'}</Button>
@@ -1494,6 +1531,7 @@ export default function PatientPage() {
         </div>
 
         <div ref={messagesScrollRef} style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px' }}>
+          {!parentThreadId && flagLine('chat')}
           {activeMessages.length === 0 && (
             <p style={{ fontSize: '13px', color: 'var(--float-text-hint)', lineHeight: '1.5', margin: 0 }}>
               {parentThreadId
@@ -1552,7 +1590,7 @@ export default function PatientPage() {
       )} />
       {patient && (
         <GuidePanel open={guideOpen} onClose={closeGuide} guide={guide} patientName={patient.name} onTick={(key, value) => guideTick.mutate({ key, value })} loading={!guideReady}
-          walkthrough={walkthroughId ? WALKTHROUGHS[walkthroughId] : null} onShowGuide={() => setWalkthroughId(null)} />
+          walkthrough={walkthroughId ? WALKTHROUGHS[walkthroughId] : null} progress={walkthroughId ? progressFor(walkthroughId, facts) : null} onGo={goTo} onShowGuide={() => setWalkthroughId(null)} />
       )}
 
       {/* The page has a width. Without one everything stretched to the browser, so on a wide
@@ -1782,8 +1820,8 @@ export default function PatientPage() {
               </button>
             )
           })}
-          {/* One place on every tab. On Plan it follows Ladder / Accommodations. */}
-          <HowThisWorksLink onClick={() => openPanel(activeTab === 'plan' ? (planSubTab === 'action-plan' ? null : planSubTab) : activeTab)} style={{ marginLeft: 'auto', alignSelf: 'center' }} />
+          {/* One place on every tab. On Plan it follows Ladder / Accommodations / Action plan. */}
+          <HowThisWorksLink onClick={() => openPanel(activeTab === 'plan' ? planSubTab : activeTab)} style={{ marginLeft: 'auto', alignSelf: 'center' }} />
         </div>
 
         {/* Body: content + optional process panel */}

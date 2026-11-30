@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { WALKTHROUGHS } from '../../lib/walkthroughs'
@@ -8,12 +8,13 @@ import { WALKTHROUGHS } from '../../lib/walkthroughs'
 // answer an empty list. The page's own data is seeded below.
 vi.mock('../../api/client', async importOriginal => {
   const real = await importOriginal<typeof import('../../api/client')>()
-  const get = vi.fn(async (url: string) => ({ data: /\/(parents|accommodations|recordings|session-notes|notes)$/.test(url) ? [] : null }))
+  const get = vi.fn(async (url: string) => ({ data: /\/(parents|accommodations|recordings|session-notes|notes|rungs|triggers|experiments|downward-arrows|action-plans)$/.test(url) ? [] : url.endsWith('/guide-ticks') ? { ticks: {} } : null }))
   const empty = vi.fn(async () => ({ data: null }))
   return { ...real, apiClient: { get, post: empty, put: empty, patch: empty, delete: empty } }
 })
 vi.mock('../../components/ui/PractitionerNav', () => ({ default: () => null }))
 
+import { apiClient } from '../../api/client'
 import PatientPage from './PatientPage'
 
 // jsdom lays nothing out, so every element would look hidden to "Show me".
@@ -71,6 +72,47 @@ describe('How this works', { timeout: 20000 }, () => {
     fireEvent.click(shows[0])
     const addNote = screen.getAllByRole('button', { name: '+ Add note' }).find(b => !panel().contains(b))!
     expect(addNote.classList.contains('float-show-me')).toBe(true)
+  })
+})
+
+// docs/plans/how-this-works-dynamic.md. A new patient: no monitoring, nothing on the ladder.
+describe('How this works follows the patient', { timeout: 20000 }, () => {
+  const flagText = "You haven't done your monitoring yet."
+
+  it('flags monitoring on the ladder without blocking Build ladder, and goes there', async () => {
+    openTab('plan')
+    await screen.findByText(flagText)
+    expect(screen.getByRole('button', { name: /Build ladder/ })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Monitoring' }))
+    expect(await screen.findByText('Parent monitoring form')).toBeVisible()
+  })
+
+  it('takes the flag away, saved for this patient, when it is marked not needed', async () => {
+    openTab('plan')
+    fireEvent.click(await screen.findByRole('button', { name: 'Not needed for this patient' }))
+    await waitFor(() => expect(apiClient.put).toHaveBeenCalledWith('/patients/pt1/guide-ticks', { ticks: { 'skip:ladder.monitoring': true } }))
+  })
+
+  it('never shows the flag in the ladder conversation, which the child may be looking at', async () => {
+    openTab('plan')
+    await screen.findByText(flagText)
+    fireEvent.click(screen.getByRole('button', { name: /Build ladder/ }))
+    expect(screen.queryByText(flagText)).toBeNull()
+  })
+
+  it('checks what is done in the panel', async () => {
+    openTab('plan')
+    await screen.findByText(flagText)
+    fireEvent.click(screen.getByRole('button', { name: 'How this works' }))
+    expect(within(panel()).getByText('Not sent')).toBeVisible()
+    expect(within(panel()).queryByText('Next')).toBeNull()
+  })
+
+  it('opens the action plan walkthrough on the Action plan sub-tab', async () => {
+    openTab('plan')
+    fireEvent.click(await screen.findByRole('button', { name: 'Action plan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'How this works' }))
+    expect(panel().getAttribute('aria-label')).toBe('How the action plan works')
   })
 })
 

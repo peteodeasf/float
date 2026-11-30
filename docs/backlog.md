@@ -1729,3 +1729,24 @@ Found in review 2026-11-29, from the code.
 - **What changes:** accept only lines on the plan in their app (`current_for_family`).
 - **How to tell it worked:** a test where a tick on an older or upcoming plan gets 404.
 - **Gate:** `/security-review`. **Depends on:** nothing.
+
+## The demo data's downward arrow cannot be loaded `S`
+
+Found 2026-11-30 while building the patient-aware "How this works".
+
+- **Today:** `backend/seed_local.py` writes each arrow step with `answer`; the app reads `response`
+  (`ArrowStep` in `schemas/downward_arrow.py`). Every downward arrow request for the demo child fails
+  with a 500, so no rung shows its arrow as done.
+- **What changes:** write `response` in the seed.
+- **How to tell it worked:** a test that seeds and loads the child's arrows through the API.
+- **Gate:** none. **Depends on:** nothing.
+
+## One rule for whether an action plan draft can be shared `S`
+
+Found in review 2026-11-30.
+
+- **Today:** the rule is in `ActionPlanCard.tsx` (the Share button) and again in
+  `lib/walkthroughProgress.ts` ("How this works"). If one changes, the two disagree.
+- **What changes:** one function in `lib/`, used by both. Wait until PR 163 has merged.
+- **How to tell it worked:** one test file covers the rule, and both places import it.
+- **Gate:** none. **Depends on:** PR 163.
