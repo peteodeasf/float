@@ -104,7 +104,7 @@ describe('How this works follows the patient', { timeout: 20000 }, () => {
     openTab('plan')
     await screen.findByText(flagText)
     fireEvent.click(screen.getByRole('button', { name: 'How this works' }))
-    expect(within(panel()).getByText('Not sent')).toBeVisible()
+    expect(within(panel()).getByText("You haven't made the monitoring form yet.")).toBeVisible()
     expect(within(panel()).queryByText('Next')).toBeNull()
   })
 
