@@ -53,6 +53,20 @@ const CANNOT_SHARE = 'Every line needs text, and every exposure a High set-up'
 const isBlank = (i: ItemIn) =>
   (i.kind === 'parent_instruction' || i.kind === 'reward' || (i.kind === 'tool' && !i.tool_id)) && !(i.text ?? '').trim()
 
+/** A tool's or strategy's page in the Library. A new tab, so an unsaved edit is not lost.
+ *  Mockup agreed with Peter 2026-11-30: https://claude.ai/artifact/EGS1hueu6JwBK3N39pvHtd */
+function LibraryLink({ page, children }: { page: ToolPage; children: ReactNode }) {
+  return (
+    <a href={`/education/tools/${page.id}`} target="_blank" rel="noopener"
+      style={{ color: 'var(--float-primary)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+      {children}
+    </a>
+  )
+}
+
+/** The published page a line comes from. One unpublished since has nothing to open. */
+const pageOf = (toolId: string | null | undefined, pages: ToolPage[]) => pages.find(p => p.id === toolId)
+
 type Group = { match: (i: { kind: string; parent_only?: boolean | null }) => boolean }
 const SECTIONS: { label: (child: string) => string; groups: Group[] }[] = [
   { label: c => `${c}'s work`, groups: [
@@ -141,12 +155,22 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
   const draftLine = (i: ActionPlanItem) => (
     <div key={i.id} style={{ borderBottom: '1px solid var(--float-surface-sunken)', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0' }}>
       <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: i.label ? 'var(--float-text)' : 'var(--float-text-hint)' }}>
-        {i.label || 'Blank line'}
+        {wordsOf(i) || 'Blank line'}
         {i.kind === 'reward' && i.reward_for && <span style={{ fontWeight: 400, color: 'var(--float-text-secondary)' }}> · for {i.reward_for}</span>}
       </span>
       {unready.includes(i) && i.avoidance_behavior_id && <span style={pill(readinessOf(i.avoidance_behavior_id, experiments).tone)}>{readinessOf(i.avoidance_behavior_id, experiments).label}</span>}
     </div>
   )
+
+  const { data: pages = [] } = useQuery({ queryKey: ['tools'], queryFn: listTools, enabled: plan.items.some(i => !!i.tool_id) })
+  // The line's wording, with its Library page: the wording itself, or "from <page>" when they differ.
+  const wordsOf = (i: ActionPlanItem) => {
+    const page = pageOf(i.tool_id, pages)
+    if (!page || !i.label) return i.label
+    return i.tool_name
+      ? <>{i.label}<span style={{ fontWeight: 400, color: 'var(--float-text-secondary)' }}> · from <LibraryLink page={page}>{page.name}</LibraryLink></span></>
+      : <LibraryLink page={page}>{i.label}</LibraryLink>
+  }
 
   const line = (i: ActionPlanItem) => draft ? draftLine(i) : (
     <div key={i.id} style={{ borderBottom: '1px solid var(--float-surface-sunken)' }}>
@@ -157,7 +181,7 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
           onChange={() => { if (i.kind !== 'exposure') tickMut.mutate({ id: i.id, done: !i.done }) }}
           style={{ width: 16, height: 16, flexShrink: 0, accentColor: 'var(--float-primary)', cursor: i.kind === 'exposure' ? 'default' : 'pointer' }} />}
         <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: 'var(--float-text)' }}>
-          {i.label}
+          {wordsOf(i)}
           {i.kind === 'reward' && i.reward_for && <span style={{ fontWeight: 400, color: 'var(--float-text-secondary)' }}> · for {i.reward_for}</span>}
         </span>
         {i.kind === 'exposure'
@@ -494,10 +518,14 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
     <input aria-label="Wording on this plan" value={d.label} style={titleField}
       onChange={e => { const v = e.target.value; patch(d.key, { label: v, text: v, tool_example_id: d.kind === 'tool' ? null : d.tool_example_id }) }} />
   )
+  const libraryName = (d: Draft) => {
+    const page = pageOf(d.tool_id, tools)
+    return page ? <LibraryLink page={page}>{page.name}</LibraryLink> : d.tool_name
+  }
   const toolRow = (d: Draft) => (
     <div key={d.key} style={row}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>{wording(d)}{removeX(d)}</div>
-      {d.tool_name && <span style={{ fontSize: 11, color: 'var(--float-text-hint)' }}>From {d.tool_name}</span>}
+      {d.tool_id && (pageOf(d.tool_id, tools) || d.tool_name) && <span style={{ fontSize: 11, color: 'var(--float-text-hint)' }}>From {libraryName(d)}</span>}
       {!d.tool_id && <span style={{ fontSize: 11, color: 'var(--float-text-hint)' }}>Written in. No Library page.</span>}
       {d.summary && <span style={{ fontSize: 12.5, color: 'var(--float-text-secondary)', lineHeight: 1.5 }}>{d.summary}</span>}
       {noteBox(d)}
