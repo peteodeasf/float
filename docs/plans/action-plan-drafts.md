@@ -34,3 +34,15 @@ and come back to finish it. Builds on `action-plans-build.md`, which said "there
 The High-confidence check moves from "when the exposure is added" to "when the plan is shared" for
 drafts. The family still never sees an exposure that is not set up with High confidence. Peter
 chose this; noted for Dr. Walker's review.
+
+## Changes (Peter, 2026-11-30)
+
+- **Share with family** on the draft card is off until the plan passes the check above, the same as
+  Save and share in the edit view. Before, only the server checked, after the click.
+- A new plan can't be made while the ladder is empty. **+ New action plan** is off and the card says
+  why; the server refuses it too. A draft made before this can still be edited and shared.
+
+## Dr. Walker review queue
+
+- With an empty ladder, a plan with only parent work (accommodations) can't be made either. Is there
+  a time when the parent should have a plan before the child has a ladder?

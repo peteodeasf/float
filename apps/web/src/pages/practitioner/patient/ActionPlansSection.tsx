@@ -19,11 +19,11 @@ export default function ActionPlansSection({ patientId }: { patientId: string })
   const qc = useQueryClient()
   const { data: plans } = useQuery({ queryKey: ['action-plans', patientId], queryFn: () => getActionPlans(patientId) })
   const { data: patient } = useQuery({ queryKey: ['patient', patientId], queryFn: () => getPatient(patientId) })
-  const { data: tp, isFetched: tpFetched } = useQuery({ queryKey: ['plan', patientId], queryFn: () => getTreatmentPlan(patientId) })
+  const { data: tp, isSuccess: tpLoaded } = useQuery({ queryKey: ['plan', patientId], queryFn: () => getTreatmentPlan(patientId) })
   const { data: rungs } = useQuery({ queryKey: ['plan-rungs', tp?.id], queryFn: () => getPlanRungs(tp!.id), enabled: !!tp?.id })
   // No new plan until the ladder has a rung (Peter, 2026-11-30). The server refuses it too.
   const canMakeNew = !!rungs?.length
-  const ladderEmpty = rungs ? rungs.length === 0 : tpFetched && !tp
+  const ladderEmpty = rungs ? rungs.length === 0 : tpLoaded && !tp
   const childName = patient?.name?.split(' ')[0] || 'Child'
   // null: the view. 'new': a new plan. Otherwise the plan being edited.
   const [editing, setEditing] = useState<null | 'new' | ActionPlan>(null)
