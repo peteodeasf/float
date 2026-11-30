@@ -57,6 +57,12 @@ Small rules found while building:
 - If one thing fails to load, only what depends on it goes unsaid.
 - On the Action plan sub-tab the link opened the Guide. It now has its own walkthrough.
 
+## Wording (Peter, 2026-11-30)
+
+"1 rung. Aim for at least 3." was too vague. Every status line is a whole sentence that makes sense
+without its heading: what is true, then what to do. "You have one rung on this ladder. Add at least
+two more." A test checks that each line is a sentence.
+
 ## What Float cannot see
 
 Whether the parent meeting happened, whether a downward arrow was done with the child, and whether

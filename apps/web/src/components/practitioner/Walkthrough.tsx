@@ -135,7 +135,7 @@ export default function Walkthrough({ walkthrough, open, progress, onGo, onTick 
         </ul>
         {skipKey && skipped ? (
           <div style={{ padding: '4px 0 0 28px', fontSize: '12px', color: 'var(--float-text-secondary)' }}>
-            Marked not needed. <button type="button" onClick={() => onTick(skipKey, false)} style={btn('quiet', 'sm')}>Undo</button>
+            You marked this as not needed for this patient. <button type="button" onClick={() => onTick(skipKey, false)} style={btn('quiet', 'sm')}>Undo</button>
           </div>
         ) : (progress.go || skipKey) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '4px 0 0 28px' }}>

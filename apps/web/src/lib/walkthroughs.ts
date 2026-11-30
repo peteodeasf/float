@@ -48,7 +48,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
   sessions: {
     title: 'How session notes work',
     for: "This patient's session notes. Type a note after a session, or record the session on your phone and get a draft note with a transcript.",
-    before: 'Nothing, to type a note. To record, a phone browser that can record, such as Safari on an iPhone or Chrome on Android.',
+    before: 'You need nothing to type a note. To record a session, open Float on your phone in a browser that can record, such as Safari on an iPhone or Chrome on Android.',
     steps: [
       { title: 'Type a note', body: 'Click + Add note. Choose who the session was with, add tags, set the date, write the note and click Save.', show: 'add-note' },
       { title: 'Record a session', body: 'Click Record session. The first time, record who agreed to the recording and click Continue. Then choose who is in the session and click Start recording.', show: 'record-session' },
@@ -68,10 +68,10 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
   ladder: {
     title: 'How the ladder works',
     for: "The child's steps toward the situations they avoid, easiest first, each with a Fear Level. Exposures are set up from here.",
-    before: 'Situations from monitoring. You can write rungs before you meet the child.',
+    before: 'You need situations from monitoring. You can write rungs before you meet the child.',
     steps: [
       { id: 'build', title: 'Build the ladder', body: 'Edit ladder opens a conversation that works through the rungs with the child. ⛶ Full screen opens the same conversation as session mode.', show: 'edit-ladder' },
-      { id: 'fear-level', title: 'Check each Fear Level', body: '1 to 10. Click the number to change it. The ladder sorts easiest first.', show: 'fear-level' },
+      { id: 'fear-level', title: 'Check each Fear Level', body: 'Each rung has a Fear Level from 1 to 10. Click the number to change it. The ladder puts the easiest rung first.', show: 'fear-level' },
       { id: 'arrow', title: 'Do the downward arrow on a rung', body: "Do it with the child. The button shows a tick when it's done.", show: 'downward-arrow' },
       { id: 'set-up', title: 'Set up an exposure', body: 'Set it up opens full screen so the child can see it. The child answers, you type. You can leave the day for the child to pick at home.', show: 'set-it-up' },
       { id: 'visible', title: 'Make the ladder visible to the child', body: "The switch puts the whole ladder in the child's app. It needs at least one rung.", show: 'visible-to-patient' },
@@ -87,7 +87,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
   accommodations: {
     title: 'How accommodations work',
     for: "What the parents do to ease the child's anxiety, under each situation, easiest to stop first. Each has a Fear Level for how hard it would be for the child if the parent stopped.",
-    before: 'A treatment plan, made on the Ladder tab. The situations on the ladder appear here.',
+    before: 'Make the treatment plan on the Ladder tab first. The situations on the ladder appear here.',
     steps: [
       { title: 'Open the editor', body: 'Edit plan shows each situation as a card. Open one to add, edit or remove accommodations. Before there are any, the button says Build plan.', show: 'build-plan' },
       { id: 'add', title: 'Add an accommodation', body: 'Type what the parent does, enter a Fear Level and click Add.', show: 'add-accommodation' },
@@ -107,7 +107,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
   'action-plan': {
     title: 'How the action plan works',
     for: 'What the family works on until the next session: exposures, tools, accommodations, how the parents can help, and rewards.',
-    before: 'At least one rung on the ladder.',
+    before: 'You need at least one rung on the ladder.',
     steps: [
       { id: 'start', title: 'Start a plan', body: 'Click + New action plan and set its dates.' },
       { id: 'fill', title: 'Fill it in', body: 'Add lines under each section. Save draft keeps it unfinished, and the family cannot see it.' },
@@ -127,7 +127,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
   progress: {
     title: 'How progress works',
     for: 'How the family got on with the action plan: each exposure, the to-dos, the parent and the rewards.',
-    before: 'An action plan shared with the family, with exposures on it.',
+    before: 'Share an action plan with the family first, with exposures on it.',
     steps: [
       { title: 'This plan or All plans', body: 'This plan is the one running now. All plans puts every plan side by side.', show: 'progress-switch' },
       { id: 'exposures', title: 'Read each exposure', body: 'A column per day it was scheduled or done: ✓ done, ◐ tried but too hard, ✗ not done, ○ coming up. Below: Fear Level and Belief before and after, and whether the feared outcome happened.' },
@@ -163,7 +163,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
   summary: {
     title: 'How the case summary works',
     for: "A summary of the case, written by AI from the parents' monitoring and your approved session notes.",
-    before: 'At least 3 monitoring entries or one approved session note.',
+    before: 'You need at least three observations from the parents, or one approved session note.',
     steps: [
       { id: 'update', title: 'Let it update', body: 'It updates by itself when a parent adds an observation, or when you approve a session note. While it runs, the current summary stays on screen.' },
       { title: 'Update it yourself', body: 'Click AI Refresh to update it now. Last updated shows when it was last written.', show: 'ai-refresh' },
@@ -183,7 +183,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
   access: {
     title: 'How access works',
     for: 'Who can sign in for this patient. Teen and Parent invite the family to their apps. Clinician sets which clinicians at your practice can open the record.',
-    before: "The parent's permission to invite the child. An email for each person.",
+    before: "You need the parent's permission to invite the child, and an email for each person.",
     steps: [
       { id: 'child', title: 'Invite the child', body: 'Click Teen. If it says "Awaiting parent consent", click "Record consent (obtained offline)" once you have it. Enter the child\'s email and click Send invite.', show: 'teen-access' },
       { id: 'parent', title: 'Invite a parent', body: 'Click Parent, enter an email under "Invite another parent" and click Invite parent. Repeat for a second parent.', show: 'invite-parent' },
