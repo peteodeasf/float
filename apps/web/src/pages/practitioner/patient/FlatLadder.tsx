@@ -9,7 +9,7 @@
 import { btn, chip } from '../../../components/ui/buttons'
 import { Button } from '../../../components/ui/primitives'
 import { Switch } from '../../../components/ui/Switch'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
@@ -79,6 +79,7 @@ export function FlatLadder({
   ladderActive,
   recommendedRungId,
   onStartConversation,
+  flag,
 }: {
   planId: string
   patientId: string
@@ -87,6 +88,8 @@ export function FlatLadder({
   recommendedRungId: string | null
   /** Opens the setup and edit conversation. It hangs off this view rather than sitting beside it. */
   onStartConversation?: () => void
+  /** One line above the ladder when something should come first. docs/plans/how-this-works-dynamic.md */
+  flag?: ReactNode
 }) {
   const qc = useQueryClient()
   const [showSituations, setShowSituations] = useState(readShowSituations)
@@ -177,6 +180,7 @@ export function FlatLadder({
 
   return (
     <div style={{ padding: '16px 20px 20px' }}>
+      {flag}
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '10px', marginBottom: '12px' }}>
         <div>
           <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--float-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Ladder</div>
@@ -409,6 +413,7 @@ function LadderRow({
         <button
           onClick={arrow.open}
           data-walkthrough="downward-arrow"
+          data-todo={!arrow.done}
           title={arrow.done ? 'Downward arrow done — open it' : 'Do the downward arrow on this rung, with them'}
           className="cursor-pointer"
           style={pill(arrow.done ? 'done' : 'next', '116px')}>
@@ -422,6 +427,7 @@ function LadderRow({
         onChange={e => { const v = clampDt(clampDtInput(e.target.value)); if (v) saveMut.mutate({ distress_thermometer_when_refraining: v }) }}
         title="Fear Level, 1–10"
         data-walkthrough="fear-level"
+        data-todo={rung.distress_thermometer_when_refraining == null}
         className="text-sm border border-slate-200 rounded"
         style={{ width: '46px', padding: '4px 6px', textAlign: 'center', flexShrink: 0, fontWeight: 700 }} />
 
@@ -432,6 +438,7 @@ function LadderRow({
         onClick={() => setSettingUp(true)}
         disabled={waitingOnArrow}
         data-walkthrough="set-it-up"
+        data-todo={!waitingOnArrow && !isSetUp}
         title={waitingOnArrow ? 'Do the downward arrow first'
           : isSetUp ? 'Already set up — view it, edit it, or set up another' : 'Set up an exposure on this one, with them'}
         className={waitingOnArrow ? undefined : 'cursor-pointer'}

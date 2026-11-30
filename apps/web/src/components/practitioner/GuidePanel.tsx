@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { STAGES, type Guide, type Goal } from '../../lib/clinicianGuide'
 import type { Walkthrough as WalkthroughData } from '../../lib/walkthroughs'
+import type { Place, Progress } from '../../lib/walkthroughProgress'
 import Walkthrough from './Walkthrough'
 import { btn, panelLabel as label } from '../ui/buttons'
 
@@ -27,7 +28,7 @@ function writeFolded(stage: string, folded: boolean) {
   try { folded ? window.localStorage.setItem(foldKey(stage), '1') : window.localStorage.removeItem(foldKey(stage)) } catch { /* private window */ }
 }
 
-export default function GuidePanel({ open, onClose, guide, patientName, onTick, loading, walkthrough, onShowGuide }: {
+export default function GuidePanel({ open, onClose, guide, patientName, onTick, loading, walkthrough, progress, onGo, onShowGuide }: {
   open: boolean
   onClose: () => void
   guide: Guide
@@ -38,6 +39,10 @@ export default function GuidePanel({ open, onClose, guide, patientName, onTick, 
   loading?: boolean
   /** Show this walkthrough instead of the guide. */
   walkthrough?: WalkthroughData | null
+  /** Where this patient is with that walkthrough; null until it is known. */
+  progress?: Progress | null
+  /** Goes to the place that does what is missing. */
+  onGo?: (place: Place) => void
   /** Switches the panel from a walkthrough to the guide. */
   onShowGuide?: () => void
 }) {
@@ -89,7 +94,7 @@ export default function GuidePanel({ open, onClose, guide, patientName, onTick, 
         </div>
 
         <div style={{ flex: 1, overflow: 'auto', padding: '8px 20px 20px', opacity: open ? 1 : 0, transition: 'opacity .25s ease .08s' }}>
-          {walkthrough ? <Walkthrough walkthrough={walkthrough} open={open} />
+          {walkthrough ? <Walkthrough walkthrough={walkthrough} open={open} progress={progress ?? null} onGo={onGo} onTick={onTick} />
           : loading ? <p style={{ fontSize: '13px', color: 'var(--float-text-hint)' }}>Loading…</p> : <>
           <div style={{ ...label, marginBottom: '10px' }}>Where you are</div>
           <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>

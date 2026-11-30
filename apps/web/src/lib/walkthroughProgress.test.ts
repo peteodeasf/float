@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest'
+import type { ActionPlan } from '../api/action_plans'
+import type { Accommodation } from '../api/accommodations'
+import type { ChildParent } from '../api/patients'
+import type { AvoidanceBehavior, DownwardArrow, PlannedExperiment } from '../api/treatment'
+import { progressFor, type Facts } from './walkthroughProgress'
+import { WALKTHROUGHS, type WalkthroughId } from './walkthroughs'
+
+const form = (entries: number, opened = 0) => ({
+  entries_count: entries,
+  recipients: [0, 1].map(i => ({ id: `${i}`, label: `Parent ${i + 1}`, email: null, link: '', full_link: '', opened_at: i < opened ? '2026-11-01' : null })),
+}) as Facts['form']
+const rung = (id: string, fear: number | null) => ({ id, trigger_situation_id: 't1', distress_thermometer_when_refraining: fear }) as AvoidanceBehavior
+const arrow = (rungId: string) => ({ rung_id: rungId, facilitated_by: 'practitioner', feared_outcome: 'They laugh' }) as DownwardArrow
+const exposure = (over: Partial<PlannedExperiment> = {}) => ({ id: 'e1', avoidance_behavior_id: 'r1', status: 'planned', confidence_level: 'high', ...over }) as PlannedExperiment
+const plan = (state: ActionPlan['state'], items: unknown[] = []) => ({ id: state, state, starts_on: '2026-11-01', ends_on: '2026-11-08', items }) as ActionPlan
+const parent = (signedIn: boolean) => ({ parent_user_id: 'p', email: 'p@example.com', has_signed_in: signedIn }) as ChildParent
+const acc = (over: Partial<Accommodation>) => ({ id: 'a', distress_min: 3, distress_max: null, child_rated_at: null, ...over }) as Accommodation
+
+/** A new patient: everything has loaded and nothing has been done. */
+const NEW: Facts = {
+  childName: 'Sam Rivera', form: null, hasCaseSummary: false, notes: [], situations: [], rungs: [], arrows: [], experiments: [],
+  ladderVisible: false, accommodations: [], plans: [], access: { invitedAt: null, consentAt: null }, parents: [], ticks: {},
+}
+const at = (id: WalkthroughId, over: Partial<Facts> = {}) => progressFor(id, { ...NEW, ...over })!
+const ids = Object.keys(WALKTHROUGHS) as WalkthroughId[]
+
+describe('what is not known', () => {
+  it.each(ids)('%s says nothing until the saved ticks have loaded', id => {
+    expect(progressFor(id, { ...NEW, ticks: undefined })).toBeNull()
+  })
+
+  const needs: [WalkthroughId, (keyof Facts)[]][] = [
+    ['monitoring', ['form']], ['sessions', ['notes']], ['ladder', ['form', 'rungs', 'experiments', 'ladderVisible']],
+    ['accommodations', ['situations', 'accommodations']], ['action-plan', ['plans', 'rungs', 'experiments']],
+    ['progress', ['plans', 'experiments']], ['chat', ['access', 'parents']], ['summary', ['form', 'notes', 'hasCaseSummary']], ['access', ['access', 'parents']],
+  ]
+  it.each(needs.flatMap(([id, keys]) => keys.map(k => [id, k] as const)))('%s says nothing without %s', (id, key) => {
+    expect(progressFor(id, { ...NEW, [key]: undefined })).toBeNull()
+  })
+
+  it('every step it speaks about exists', () => {
+    const busy: Partial<Facts> = {
+      form: form(2, 1), rungs: [rung('r1', 3)], plans: [plan('draft')], experiments: [exposure()], accommodations: [acc({})],
+      situations: [{ id: 't1' }], parents: [parent(false)], notes: [{ is_draft: true, content: 'x' }],
+    }
+    for (const id of ids) for (const over of [{}, busy]) {
+      for (const i of Object.keys(at(id, over).steps)) expect(WALKTHROUGHS[id].steps.map(s => s.id), id).toContain(i)
+    }
+  })
+})
+
+describe('the ladder', () => {
+  it('flags monitoring before anything else, and names no next step', () => {
+    const p = at('ladder')
+    expect(p.flag).toEqual({ text: "You haven't done your monitoring yet.", go: 'monitoring', skipKey: 'skip:ladder.monitoring' })
+    expect(p.before.map(b => b.done)).toEqual([false, false])
+    expect(p.next).toBeNull()
+  })
+
+  it('counts the observations so far', () => {
+    expect(at('ladder', { form: form(2) }).flag?.text).toBe('Monitoring has 2 of 3 observations so far.')
+    expect(at('ladder', { form: form(3) }).flag).toBeNull()
+    expect(at('ladder', { form: form(3) }).next).toBe('build')
+  })
+
+  it('drops the flag once it is marked not needed, and moves on to building', () => {
+    const p = at('ladder', { ticks: { 'skip:ladder.monitoring': true } })
+    expect([p.flag, p.skipped, p.next]).toEqual([null, true, 'build'])
+  })
+
+  it.each<[string, Partial<Facts>]>([
+    ['a rung is on the ladder', { rungs: [rung('r1', 3)] }],
+    ['an exposure exists', { experiments: [exposure({ status: 'completed' })] }],
+  ])('does not flag monitoring once %s', (_, over) => {
+    const p = at('ladder', over)
+    expect([p.flag, p.go, p.skipKey]).toEqual([null, undefined, undefined])
+  })
+
+  it('puts each gap on its step', () => {
+    const p = at('ladder', { form: form(6), rungs: [rung('r1', 3), rung('r2', 4), rung('r3', 5), rung('r4', null), rung('r5', null)], arrows: [arrow('r1'), arrow('r2')] })
+    expect(p.steps['build']).toMatchObject({ done: true, status: '5 rungs' })
+    expect(p.steps['fear-level']).toMatchObject({ done: false, status: '2 of 5 rungs have no Fear Level' })
+    expect(p.steps['arrow']).toMatchObject({ done: false, status: 'Done on 2 of 5 rungs' })
+    expect(p.next).toBe('fear-level')
+  })
+
+  it('goes on to setting up an exposure when some rungs still have no downward arrow', () => {
+    const rungs = [rung('r1', 3), rung('r2', 4), rung('r3', 5)]
+    expect(at('ladder', { rungs, arrows: [] }).next).toBe('arrow')
+    expect(at('ladder', { rungs, arrows: [arrow('r1')] }).next).toBe('set-up')
+  })
+
+  it('leaves only the downward arrow step out when the arrows did not load', () => {
+    expect(at('ladder', { arrows: undefined }).flag).not.toBeNull()
+    const p = at('ladder', { arrows: undefined, rungs: [rung('r1', 3), rung('r2', 4), rung('r3', 5)] })
+    expect(p.steps['arrow']).toBeUndefined()
+    expect(p.next).toBe('set-up')
+  })
+
+  it('has no next step when everything is done', () => {
+    const rungs = [rung('r1', 3), rung('r2', 4), rung('r3', 5)]
+    expect(at('ladder', { rungs, arrows: rungs.map(r => arrow(r.id)), experiments: [exposure()], ladderVisible: true }).next).toBeNull()
+  })
+})
+
+describe('the other screens', () => {
+  it('monitoring: make the form, then who has opened it', () => {
+    expect(at('monitoring').next).toBe('create')
+    expect(at('monitoring', { form: form(0) }).next).toBe('share')
+    expect(at('monitoring', { form: form(1, 1) }).steps['opened']?.status).toBe('1 of 2 opened')
+  })
+
+  it('sessions: drafts waiting for approval', () => {
+    expect(at('sessions').next).toBeNull()
+    expect(at('sessions', { notes: [{ is_draft: true, content: 'x' }, { is_draft: false, content: 'x' }] }).steps['approve']?.status).toBe('1 draft note not approved')
+  })
+
+  it('accommodations: situations first, then Fear Levels and the child’s ratings', () => {
+    expect(at('accommodations')).toMatchObject({ go: 'ladder', next: null })
+    const p = at('accommodations', { accommodations: [acc({}), acc({ distress_min: null, child_rated_at: '2026-11-01' })] })
+    expect(p.steps['add']?.status).toBe('1 of 2 has no Fear Level')
+    expect(p.steps['child-ratings']?.status).toBe('1 of 2 rated by Sam')
+  })
+
+  it('action plan: what keeps a draft from being shared', () => {
+    expect(at('action-plan')).toMatchObject({ go: 'ladder', next: null })
+    const draft = plan('draft', [{ kind: 'reward', text: ' ' }, { kind: 'exposure', avoidance_behavior_id: 'r1' }, { kind: 'exposure', avoidance_behavior_id: 'r2' }])
+    const p = at('action-plan', { rungs: [rung('r1', 3)], plans: [draft], experiments: [exposure(), exposure({ avoidance_behavior_id: 'r2', confidence_level: 'medium' })] })
+    expect(p.steps['fill']?.status).toBe('1 blank line, 1 exposure without High confidence')
+    expect(p.next).toBe('fill')
+  })
+
+  it('action plan: a line whose accommodation was deleted is a gap', () => {
+    const p = at('action-plan', { rungs: [rung('r1', 3)], plans: [plan('draft', [{ kind: 'accommodation', accommodation_behavior_id: null }])] })
+    expect(p.steps['fill']).toMatchObject({ done: false, status: '1 line whose rung or accommodation was deleted' })
+  })
+
+  it('action plan: with only closed plans and an empty ladder, the ladder comes first', () => {
+    expect(at('action-plan', { plans: [plan('closed')] })).toMatchObject({ go: 'ladder', next: null })
+  })
+
+  it('monitoring: finished once there are 3 observations, even if one parent never opened it', () => {
+    expect(at('monitoring', { form: form(3, 1) }).next).toBeNull()
+  })
+
+  it('action plan: the last one has ended', () => {
+    const p = at('action-plan', { rungs: [rung('r1', 3)], plans: [plan('closed')] })
+    expect(p.steps['start']).toMatchObject({ done: false, status: 'The last plan has ended' })
+    expect(p.next).toBe('start')
+  })
+
+  it('progress: share a plan first, then exposures that were missed', () => {
+    expect(at('progress').go).toBe('action-plan')
+    const shared = plan('closed', [{ kind: 'exposure', avoidance_behavior_id: 'r1', label: 'Order' }])
+    const missed = exposure({ scheduled_date: '2026-11-03T12:00:00Z', created_at: '2026-11-01T00:00:00Z', completed_date: null })
+    expect(at('progress', { plans: [shared], experiments: [missed] }).steps['exposures']?.status).toBe('1 scheduled exposure with nothing recorded')
+  })
+
+  it('chat: flags only a child who has not been invited', () => {
+    expect(at('chat').flag?.text).toBe("Sam hasn't been invited to Float yet.")
+    expect(at('chat', { access: { invitedAt: '2026-11-01', consentAt: null } }).flag).toBeNull()
+  })
+
+  it('summary: observations or an approved note, and a draft note does not count', () => {
+    expect(at('summary', { notes: [{ is_draft: true, content: 'x' }] }).before[0].done).toBe(false)
+    expect(at('summary', { notes: [{ is_draft: false, content: 'x' }] }).before[0].done).toBe(true)
+    expect(at('summary', { form: form(3) }).before[0].done).toBe(true)
+  })
+
+  it('access: permission, invitations and who has signed in', () => {
+    expect(at('access').before[0].done).toBe(false)
+    expect(at('access', { access: { invitedAt: 'x', consentAt: 'x' }, parents: [parent(true), parent(false)] }).steps['signed-in']?.status).toBe('1 of 2 signed in')
+  })
+
+  it('only the ladder and chat put a line on the screen; the others already say it there', () => {
+    expect(ids.filter(id => at(id).flag)).toEqual(['ladder', 'chat'])
+  })
+})

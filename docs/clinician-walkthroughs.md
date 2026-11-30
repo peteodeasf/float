@@ -132,6 +132,12 @@ notes. The latest note shows on your list as "Parent: …".
 
 ---
 
+## Action plan
+
+Added 2026-11-30, draft. The text is in `apps/web/src/lib/walkthroughs.ts` under `action-plan`.
+
+---
+
 ## Progress
 
 **What it's for:** How the child's exposures are going, and what the parent answered.

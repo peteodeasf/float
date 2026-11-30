@@ -9,6 +9,18 @@
 //
 // Pure functions of the patient's data, so the guide can be tested without a server.
 
+/** Observations the Case Summary needs, and what counts as monitoring done. */
+export const OBSERVATIONS_NEEDED = 3
+/** How many rungs to aim for, from Dr. Walker's Session 3 notes. */
+export const MIN_RUNGS = 3
+
+/** A session note that counts toward the Case Summary: approved, with something written. */
+export const isApproved = (n: { is_draft?: boolean; content: string }) => !n.is_draft && !!n.content.trim()
+
+/** Whether there is enough for the Case Summary. */
+export const canBuildSummary = (observations: number, notes: { is_draft?: boolean; content: string }[]) =>
+  observations >= OBSERVATIONS_NEEDED || notes.some(isApproved)
+
 export type StageId = 'before' | 'parent_meeting' | 'parent_child' | 'child_first' | 'weekly' | 'ending'
 
 export const STAGES: { id: StageId; name: string }[] = [
@@ -113,13 +125,13 @@ function goalsFor(step: Step, d: GuideInput): Goal[] {
 
   switch (step) {
     case 'before': {
-      const enough = d.monitoringEntries >= 3
+      const enough = d.monitoringEntries >= OBSERVATIONS_NEEDED
       return [
         tracked('monitoring-sent', 'Send the monitoring form', d.monitoringSent ? 'Sent' : 'Not yet', d.monitoringSent,
           'A week of observations from the parents is what the first meeting is built on.'),
         tracked('observations', 'Wait for a week of observations', `${d.monitoringEntries} so far`, enough,
           'The Case Summary builds itself once there are 3.'),
-        tracked('case-summary', 'Review the Case Summary before the meeting', d.hasCaseSummary ? 'Ready' : 'Builds itself from 3 observations', d.hasCaseSummary,
+        tracked('case-summary', 'Review the Case Summary before the meeting', d.hasCaseSummary ? 'Ready' : `Builds itself from ${OBSERVATIONS_NEEDED} observations`, d.hasCaseSummary,
           `It pulls ${name}'s trigger situations, behaviors and the parents' responses out of the log.`),
       ]
     }
