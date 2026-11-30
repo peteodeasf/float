@@ -489,7 +489,7 @@ function SituationRow({ planId, patientId, trigger, expanded, onToggle, onEdited
           </button>
         )}
 
-        <span aria-hidden="true" style={{ flex: 1, minWidth: 12, alignSelf: 'flex-end', marginBottom: 5, borderBottom: '1px dotted #a9cfc4' }} />
+        {!editing && <span aria-hidden="true" style={{ flex: 1, minWidth: 12, alignSelf: 'flex-end', marginBottom: 5, borderBottom: '1px dotted #a9cfc4' }} />}
 
         <ScoreBox
           value={dtOf(trigger.distress_thermometer_rating)}
@@ -905,17 +905,20 @@ function ListRow({ text, placeholder, warning, onRename, score, onScore, confirm
   onRemove: () => void
 }) {
   const [confirm, setConfirm] = useState(false)
+  // While rewording, the box takes the whole row up to the Fear Level and the dotted line goes
+  // (Peter, 2026-11-30: it was too short to read what you were editing).
+  const [editing, setEditing] = useState(false)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--float-surface)', border: '1px solid #e6efec', borderRadius: 'var(--float-radius-card)', padding: '8px 8px 8px 12px', minHeight: 46 }}>
       {placeholder
         ? <span style={{ flex: 1, fontSize: 13, color: '#9aa9a8' }}>{placeholder}</span>
         : (
-          <span style={{ flex: '0 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <InlineText value={text} weight={600} onSave={onRename} />
+          <span style={{ flex: editing ? 1 : '0 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <InlineText value={text} weight={600} onSave={onRename} editing={editing} setEditing={setEditing} />
             {warning && <span style={{ fontSize: 11.5, color: '#b47814' }}>{warning}</span>}
           </span>
         )}
-      <span aria-hidden="true" style={{ flex: 1, minWidth: 12, alignSelf: 'flex-end', marginBottom: 9, borderBottom: '1px dotted #dde8e6' }} />
+      {!editing && <span aria-hidden="true" style={{ flex: 1, minWidth: 12, alignSelf: 'flex-end', marginBottom: 9, borderBottom: '1px dotted #dde8e6' }} />}
       {onScore && <ScoreBox value={score ?? null} onSet={onScore} />}
       {confirm ? (
         <span style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
@@ -931,8 +934,10 @@ function ListRow({ text, placeholder, warning, onRename, score, onScore, confirm
 }
 
 /** Text you click to reword in place. Enter or leaving the box saves; Escape puts it back. */
-function InlineText({ value, weight, onSave }: { value: string; weight: number; onSave: (next: string) => void }) {
-  const [editing, setEditing] = useState(false)
+function InlineText({ value, weight, onSave, editing, setEditing }: {
+  value: string; weight: number; onSave: (next: string) => void
+  editing: boolean; setEditing: (on: boolean) => void
+}) {
   const [draft, setDraft] = useState(value)
   const commit = () => {
     const next = draft.trim()
@@ -946,7 +951,7 @@ function InlineText({ value, weight, onSave }: { value: string; weight: number; 
         if (e.key === 'Enter') commit()
         if (e.key === 'Escape') { setDraft(value); setEditing(false) }
       }}
-      style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: weight, color: 'var(--float-text)', padding: '3px 5px', border: '1px solid #cfe3de', borderRadius: 'var(--float-radius-control)' }} />
+      style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, fontWeight: weight, color: 'var(--float-text)', padding: '3px 5px', border: '1px solid #cfe3de', borderRadius: 'var(--float-radius-control)' }} />
   ) : (
     <button onClick={() => { setDraft(value); setEditing(true) }} title="Change the wording"
       style={{ flex: '0 1 auto', minWidth: 0, textAlign: 'left', background: 'none', border: 0, padding: 0, cursor: 'text', fontSize: 13, fontWeight: weight, color: 'var(--float-text)' }}>
