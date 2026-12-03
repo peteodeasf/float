@@ -31,6 +31,15 @@ const list: CodesignSignups = {
     },
     { id: 'c2', week: 1, label: 'Wednesday, November 11 at 12pm Eastern', seats: 6, taken: 0, signups: [] },
   ],
+  unscheduled: [{
+    id: 'teen2', teen_first_name: 'Sam', teen_last_name: 'Okafor', teen_age: 16,
+    teen_email: 'sam@example.com', parent_name: 'Grace Okafor', parent_email: 'grace@example.com',
+    permission: 'waiting', permission_given_at: null, permission_given_by: null,
+    form_submitted_at: null, recording_allowed: false, parent_relationship: null,
+    parent_session_phone: null, parent_phone: null, parent_contact_email: null,
+    hold_ends_at: null,
+  }],
+  college_unscheduled: [],
 }
 
 async function shown() {
@@ -62,15 +71,30 @@ describe('CodesignSection', () => {
     expect(within(row).getByText('Yes')).toBeInTheDocument()
     // The date is the heading above the table, with the seats.
     expect(within(college).getByText(/Tuesday, November 10 at 12pm Eastern/)).toBeInTheDocument()
-    expect(within(college).getByText('No one yet.')).toBeInTheDocument()
+    // 'No dates yet' and Wednesday, November 11 are both empty.
+    expect(within(college).getAllByText('No one yet.')).toHaveLength(2)
     expect(within(college).queryByText(/Parent/)).not.toBeInTheDocument()
     expect(within(college).queryByText(/Waiting|permission/i)).not.toBeInTheDocument()
   })
 
   it('keeps the high school columns as they were', async () => {
     const { highSchool } = await shown()
+    // Two tables, 'No dates yet' and November 10, with the same columns.
     const headers = within(highSchool).getAllByRole('columnheader').map(h => h.textContent)
-    expect(headers).toEqual(['Teen', 'Parent', 'Number during session', 'Status', 'Recording'])
+    expect(headers).toEqual(Array(2).fill(['Teen', 'Parent', 'Number during session', 'Status', 'Recording']).flat())
     expect(within(highSchool).getByText(/Waiting · seats held until/)).toBeInTheDocument()
+  })
+
+  // Why: since 2026-12-03 a sign-up has no dates (Peter). It is listed first, under "No dates yet",
+  // waits with no time limit, and holds no seats, so its status says nothing about seats.
+  it('lists sign-ups with no dates first, under their own heading', async () => {
+    const { highSchool, college } = await shown()
+    const headings = within(highSchool).getAllByRole('heading', { level: 4 }).map(h => h.textContent)
+    expect(headings[0]).toBe('No dates yet')
+    expect(headings[1]).toMatch(/Tuesday, November 10/)
+    const row = within(highSchool).getByText('Sam Okafor').closest('tr')!
+    expect(within(row).getByText('Waiting for permission')).toBeInTheDocument()
+    expect(within(highSchool).getByText(/\(2\)/)).toBeInTheDocument()
+    expect(within(college).getAllByRole('heading', { level: 4 })[0].textContent).toBe('No dates yet')
   })
 })

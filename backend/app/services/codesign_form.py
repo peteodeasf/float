@@ -11,7 +11,9 @@ import json
 
 # Blocks, in order. {"h": heading}, {"p": paragraph}, {"ul": [bullets]}, {"dl": [[label, text]]}.
 # {session1} and {session2} are filled with the teen's two dates ("Tuesday, November 3 at 12pm
-# Eastern"). Nothing else about the teen goes into this text.
+# Eastern"), for a sign-up that picked dates. A sign-up made after 2026-12-03 has none (Peter: sign
+# up "without mentioning dates"), so the whole line reads NO_DATES_YET instead. Nothing else about
+# the teen goes into this text.
 ABOUT = [
     {"h": "About this session"},
     {"p": "We are asking your permission for your child to take part in a Float co-design session. "
@@ -93,8 +95,11 @@ PARENT_CONFIRM = ("I confirm that I am this child's parent or legal guardian, I 
 # box on the parent's part. The teen takes part only if the parent says yes and ticks it.
 CHILD_WANTS = "My child wants to participate in this initiative."
 
+# The "Date and time" line for a sign-up with no dates.
+NO_DATES_YET = "We will email you to arrange the dates and times."
+
 _TEMPLATE = {
-    "title": TITLE, "about": ABOUT,
+    "title": TITLE, "about": ABOUT, "no_dates_yet": NO_DATES_YET,
     "parent": {"heading": PARENT_HEADING, "intro": PARENT_INTRO, "questions": PARENT_QUESTIONS,
                "child_wants": CHILD_WANTS, "confirm": PARENT_CONFIRM},
 }
@@ -105,7 +110,10 @@ FORM_VERSION = "2026-10-29-" + hashlib.sha256(
 
 
 def _fill(blocks: list[dict], dates: list[str]) -> list[dict]:
+    """The teen's two dates in the text, or, with no dates, NO_DATES_YET in place of the line."""
     def fill(text: str) -> str:
+        if not dates:
+            return NO_DATES_YET if "{session1}" in text else text
         return text.replace("{session1}", dates[0]).replace("{session2}", dates[1])
 
     out = []
@@ -120,8 +128,10 @@ def _fill(blocks: list[dict], dates: list[str]) -> list[dict]:
 
 
 def form_for(dates: list[str]) -> dict:
-    """The whole form with the teen's two dates filled in, for the page to show."""
-    return {**_TEMPLATE, "about": _fill(ABOUT, dates), "version": FORM_VERSION}
+    """The whole form with the teen's two dates filled in (or none), for the page to show."""
+    form = {**_TEMPLATE, "about": _fill(ABOUT, dates), "version": FORM_VERSION}
+    del form["no_dates_yet"]
+    return form
 
 
 def paragraphs(blocks: list[dict]) -> list[str]:

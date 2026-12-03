@@ -44,10 +44,11 @@ class CodesignSignup(Base):
                              name="fk_codesign_signups_session1_audience"),
         ForeignKeyConstraint(["session2_id", "audience"], ["codesign_sessions.id", "codesign_sessions.audience"],
                              name="fk_codesign_signups_session2_audience"),
-        # High school: a parent, two dates and a permission link, as before college existed.
+        # High school: a parent and a permission link, and either two dates (November) or none
+        # (since 2026-12-03, when the dates were dropped from the sign-up).
         CheckConstraint(
-            "audience <> 'high_school' OR (session2_id IS NOT NULL AND parent_name IS NOT NULL "
-            "AND parent_email IS NOT NULL AND permission_token_hash IS NOT NULL)",
+            "audience <> 'high_school' OR ((session1_id IS NULL) = (session2_id IS NULL) "
+            "AND parent_name IS NOT NULL AND parent_email IS NOT NULL AND permission_token_hash IS NOT NULL)",
             name="ck_codesign_signups_high_school"),
         # College: one date, no parent, and both boxes ticked, with when and which wording.
         CheckConstraint(
@@ -68,8 +69,9 @@ class CodesignSignup(Base):
     # High school only, from here to teen_completed_by.
     parent_name: Mapped[str | None] = mapped_column(String, nullable=True)
     parent_email: Mapped[str | None] = mapped_column(String, nullable=True)
-    # College uses session1_id for its one date.
-    session1_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("codesign_sessions.id"), nullable=False)
+    # College uses session1_id for its one date. Empty for a sign-up made with no dates (Peter,
+    # 2026-12-03): Sally arranges those by hand.
+    session1_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("codesign_sessions.id"), nullable=True)
     session2_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("codesign_sessions.id"), nullable=True)
     # Only a hash of the permission link's token is kept, so the database alone cannot give it.
     permission_token_hash: Mapped[str | None] = mapped_column(String, nullable=True, unique=True)

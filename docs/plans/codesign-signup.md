@@ -1,6 +1,6 @@
 # Co-design sign-up
 
-**Date:** 2026-10-19, updated 2026-10-21 · **Status:** building
+**Date:** 2026-10-19, updated 2026-12-03 · **Status:** open, with no dates (see the last section)
 
 Peter, 2026-10-19. The co-design one-pager (November 2026) has a QR code to
 floatcbt.com/codesign. That page becomes the whole sign-up: it carries the one-pager's content, a
@@ -351,3 +351,27 @@ permissioning is different since college kids are over 18."
 - The old page's calls (`GET /codesign/sessions`, `POST /codesign/signups`) stay high school only, so
   the live page keeps working until the new website is uploaded. College uses
   `/codesign/college/sessions` and `/codesign/college/signups`.
+
+## Open, with no dates (Peter, 2026-12-03)
+
+Peter: "we need to update the codesign page to make it available again for signup. We should remove
+the sign up deadline and change so that people can just sign up for a session (without mentioning
+dates)."
+
+- **No deadline.** Both sign-ups are open with no closing date. The server checks no date either.
+- **No dates to pick, anywhere.** The pages, the emails and the confirmation say nothing about dates,
+  deadlines or times. They say Sally will email to arrange the sessions.
+- **Still two groups.** High school is still two sessions with a parent's permission. College is
+  still one session, agreed to by the student. Only the date choice is gone.
+- **No seats for a new sign-up.** It has no session, so it takes no seat and is never "released".
+  It waits for the parent's answer with no time limit.
+- **The permission form.** For a sign-up with no dates, the "Date and time" line reads "We will email
+  you to arrange the dates and times." That is the only change to Peter's wording. It changes the
+  form's version, so a page left open since before must be reloaded.
+- **November sign-ups are kept as they were**, with their dates, seats and statuses. Sally's list
+  shows the new sign-ups first under "No dates yet", then the November dates.
+- **Routes.** `GET /codesign/sessions` and `GET /codesign/college/sessions` are gone. The college page
+  gets its agreement from `GET /codesign/college/agreement`. The old pages read the missing route as
+  "sign-ups have closed", which is what they show today, until the new pages are uploaded.
+- **Data.** `codesign_signups.session1_id` becomes nullable. A database check allows a high school
+  sign-up with both dates or none, never one. Nothing is dropped.

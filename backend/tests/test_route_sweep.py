@@ -63,17 +63,15 @@ PUBLIC = {
     "POST /auth/forgot-password",
     "POST /auth/reset-password",
     "POST /waitlist",
-    # Teen co-design sign-ups from floatcbt.com/codesign. The dates and seats left; signing up
-    # (anti-bot check, limited per email); and the parent's permission link, guarded by an
-    # unguessable token, which shows only the teen's first name and dates. Holds no patient data.
-    # docs/plans/codesign-signup.md
-    "GET /codesign/sessions",
+    # Teen co-design sign-ups from floatcbt.com/codesign. Signing up (anti-bot check, limited per
+    # email); and the parent's permission link, guarded by an unguessable token, which shows only
+    # the teen's first name and any dates. Holds no patient data. docs/plans/codesign-signup.md
     "POST /codesign/signups",
     "GET /codesign/permission/{token}",
     "POST /codesign/permission/{token}",
-    # College sign-ups (floatcbt.com/codesign/college): the dates, seats left and agreement text, and
-    # signing up. No one's details come back from either.
-    "GET /codesign/college/sessions",
+    # College sign-ups (floatcbt.com/codesign/college): the agreement text, and signing up. No one's
+    # details come back from either.
+    "GET /codesign/college/agreement",
     "POST /codesign/college/signups",
     # Request access for a practice. Always answers the same way and saves only a request; limited
     # per email and per IP address. docs/plans/clinician-practice-onboarding.md

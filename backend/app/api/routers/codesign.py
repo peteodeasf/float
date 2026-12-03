@@ -1,12 +1,16 @@
 """Co-design sign-ups from floatcbt.com/codesign. docs/plans/codesign-signup.md
 
-Two groups with their own sessions and seats. High school (13 to 17): a teen picks one date from
-each week, and their parent gets a link to give permission. College (18 to 20): a student picks one
-date, ticks the two boxes under the agreement, and is confirmed at once.
+Two groups, kept apart. High school (13 to 17): a teen signs up, and their parent gets a link to
+give permission. College (18 to 20): a student ticks the two boxes under the agreement and is
+confirmed at once.
 
-The public routes take no login: listing the dates, signing up, and the permission link (an
-unguessable token). The routes without "college" in them are high school only, as they were before
-college existed, so the old page keeps working. The list of who signed up is for Float's admins,
+Open, with no dates (Peter, 2026-12-03: "remove the sign up deadline and change so that people can
+just sign up for a session (without mentioning dates)"). A sign-up has no session, and Sally
+arranges the dates by hand. The November sign-ups keep their dates and seats, and the list shows
+them as before.
+
+The public routes take no login: signing up, the college agreement, and the permission link (an
+unguessable token). The routes without "college" in them are high school only. The list of who signed up is for Float's admins,
 and for the clinician logins named in the CODESIGN_VIEWERS setting (docs/plans/codesign-viewer.md).
 
 Not patients: nothing here reads or writes a patient, family or clinician record.
@@ -37,13 +41,9 @@ router = APIRouter(tags=["codesign"])
 logger = logging.getLogger(__name__)
 
 EASTERN = ZoneInfo("America/New_York")
-# "Sign up by Friday, November 6": open until the end of that day in Eastern time. Moved from
-# October 30 when the sessions moved a week later (Peter, 2026-10-28).
-SIGNUPS_CLOSE_AT = datetime(2026, 11, 7, 0, 0, tzinfo=EASTERN)
-# College: "Sign up by Sunday, November 8" (Peter, 2026-11-02), to the end of that day, Eastern.
-COLLEGE_SIGNUPS_CLOSE_AT = datetime(2026, 11, 9, 0, 0, tzinfo=EASTERN)
 COLLEGE_AGES = range(18, 21)
-# A sign-up holds its two seats this long while the parent has not given permission.
+# A November sign-up held its two seats this long while the parent had not given permission. A
+# sign-up with no dates holds no seats, so it waits for the parent's answer with no time limit.
 HOLD = timedelta(days=3)
 # The same anti-bot bargain as the waitlist: a real person takes longer than this to fill the form.
 MIN_FILL_MS = 3000
@@ -95,6 +95,8 @@ def _status(s: CodesignSignup, now: datetime) -> str:
         return "confirmed"
     if _answered(s):
         return "declined"
+    if s.session1_id is None:
+        return "waiting"
     return "waiting" if s.created_at > now - HOLD else "released"
 
 
@@ -109,12 +111,9 @@ def _session_out(s: CodesignSession, taken: int) -> dict:
     }
 
 
-async def _sessions_of(db: AsyncSession, audience: str, lock_ids: list[uuid.UUID] | None = None):
-    """One group's sessions in date order. With lock_ids, only those, locked so two people cannot
-    take the last seat at the same moment."""
+async def _sessions_of(db: AsyncSession, audience: str):
+    """One group's November sessions in date order."""
     query = select(CodesignSession).where(CodesignSession.audience == audience)
-    if lock_ids is not None:
-        query = query.where(CodesignSession.id.in_(lock_ids)).with_for_update()
     return (await db.execute(query.order_by(CodesignSession.starts_at))).scalars().all()
 
 
@@ -137,17 +136,6 @@ async def _refuse_too_many(db: AsyncSession, emails: set[str], now: datetime) ->
 
 # ── Public: high school ──────────────────────────────────────────────────────
 
-@router.get("/codesign/sessions")
-async def list_sessions(db: AsyncSession = Depends(get_db)):
-    now = _now()
-    sessions = await _sessions_of(db, HIGH_SCHOOL)
-    taken = await _taken(db, now)
-    return {
-        "open": now < SIGNUPS_CLOSE_AT,
-        "sessions": [_session_out(s, taken.get(s.id, 0)) for s in sessions],
-    }
-
-
 class SignupIn(BaseModel):
     teen_first_name: str = Field(min_length=1, max_length=100)
     teen_last_name: str = Field(min_length=1, max_length=100)
@@ -155,8 +143,6 @@ class SignupIn(BaseModel):
     teen_email: EmailStr
     parent_name: str = Field(min_length=1, max_length=200)
     parent_email: EmailStr
-    session1_id: uuid.UUID
-    session2_id: uuid.UUID
     # Anti-bot: see _is_bot.
     company: str = ""
     elapsed_ms: int | None = None
@@ -169,9 +155,6 @@ async def sign_up(data: SignupIn, db: AsyncSession = Depends(get_db)):
         return {"success": True}
 
     now = _now()
-    if now >= SIGNUPS_CLOSE_AT:
-        raise HTTPException(status_code=400, detail="Sign-ups have closed.")
-
     teen_first = data.teen_first_name.strip()
     teen_last = data.teen_last_name.strip()
     parent_name = data.parent_name.strip()
@@ -182,27 +165,15 @@ async def sign_up(data: SignupIn, db: AsyncSession = Depends(get_db)):
 
     await _refuse_too_many(db, {teen_email, parent_email}, now)
 
-    # High school sessions only: a college date is "not one of the dates" here.
-    sessions = {s.id: s for s in await _sessions_of(
-        db, HIGH_SCHOOL, lock_ids=[data.session1_id, data.session2_id])}
-    first, second = sessions.get(data.session1_id), sessions.get(data.session2_id)
-    if first is None or second is None or first.week != 1 or second.week != 2:
-        raise HTTPException(status_code=422, detail="Pick one date from each week.")
-    taken = await _taken(db, now)
-    full = [s for s in (first, second) if taken.get(s.id, 0) >= s.seats]
-    if full:
-        raise HTTPException(status_code=409, detail=f"{_when(full[0])} is full. Please pick another date.")
-
     token = secrets.token_urlsafe(32)
     signup = CodesignSignup(
         audience=HIGH_SCHOOL, teen_first_name=teen_first, teen_last_name=teen_last, teen_age=data.teen_age,
         teen_email=teen_email, parent_name=parent_name, parent_email=parent_email,
-        session1_id=first.id, session2_id=second.id, permission_token_hash=_hash(token),
+        permission_token_hash=_hash(token),
     )
     db.add(signup)
     await db.commit()
 
-    dates = [_when(first), _when(second)]
     link = f"{settings.WEBSITE_URL}/codesign/permission/?t={token}"
     await email_service.send_codesign_email(
         to_email=parent_email,
@@ -212,8 +183,8 @@ async def sign_up(data: SignupIn, db: AsyncSession = Depends(get_db)):
             f"Hi {parent_name}. {teen_first} has signed up for two virtual group sessions where "
             "teens tell us what they think about how apps should look, feel and work. Each one is "
             "45–60 minutes on video, and teens are paid $60 for joining both.",
-            f"The dates they picked: {dates[0]}, and {dates[1]}.",
-            "We need your permission before they take part. Their place is held for 3 days.",
+            "We need your permission before they take part. Once you've given it, Sally will email "
+            "to arrange the sessions.",
         ],
         cta_label="Read the permission form",
         cta_link=link,
@@ -223,30 +194,22 @@ async def sign_up(data: SignupIn, db: AsyncSession = Depends(get_db)):
         subject="You're signed up to help design Float",
         heading=f"Thanks, {teen_first}. You're signed up.",
         paragraphs=[
-            f"Your dates: {dates[0]}, and {dates[1]}.",
             f"We've emailed {parent_name} to ask for their permission. Once they've given it, "
-            "Sally will send you the video invites.",
+            "Sally will email you to arrange the sessions.",
         ],
     )
     name = _short_name(teen_first, teen_last)
     await _tell_the_team(db, f"New co-design sign-up, high school: {name}",
-                         f"{name} (high school) signed up for {dates[0]}, and {dates[1]}.")
+                         f"{name} (high school) signed up. They have no dates yet.")
     return {"success": True}
 
 
 # ── Public: college ──────────────────────────────────────────────────────────
 
-@router.get("/codesign/college/sessions")
-async def list_college_sessions(db: AsyncSession = Depends(get_db)):
-    """The college dates, and the agreement the page shows above the two boxes."""
-    now = _now()
-    sessions = await _sessions_of(db, COLLEGE)
-    taken = await _taken(db, now)
-    return {
-        "open": now < COLLEGE_SIGNUPS_CLOSE_AT,
-        "sessions": [_session_out(s, taken.get(s.id, 0)) for s in sessions],
-        "agreement": codesign_agreement.agreement(),
-    }
+@router.get("/codesign/college/agreement")
+async def college_agreement():
+    """The agreement the page shows above the two boxes, with its version."""
+    return codesign_agreement.agreement()
 
 
 class CollegeSignupIn(BaseModel):
@@ -255,7 +218,6 @@ class CollegeSignupIn(BaseModel):
     # Checked in the route, so the refusal can say plainly who the sessions are for.
     age: int = Field(ge=0, le=150)
     email: EmailStr
-    session_id: uuid.UUID
     # StrictBool, so a missing box, or "yes" sent as text, is refused rather than read as ticked.
     agrees_to_recording: StrictBool
     agrees_to_take_part: StrictBool
@@ -265,12 +227,11 @@ class CollegeSignupIn(BaseModel):
     elapsed_ms: int | None = None
 
 
-def _college_copy(signup: CodesignSignup, date: str) -> list[str]:
+def _college_copy(signup: CodesignSignup) -> list[str]:
     """The student's copy of what they agreed to: the wording, both answers, when, and the version."""
     a = codesign_agreement
     return [
-        f"Your date: {date}.",
-        "Sally will send you the video invite before the session.",
+        "Sally will email you to arrange the session.",
         f"This is your copy of what you agreed to when you signed up on {_stamp(signup.agreed_at)}:",
         *a.as_paragraphs(),
         *(f"{text} {_yes(getattr(signup, key))}" for key, text in a.BOXES.items()),
@@ -281,14 +242,12 @@ def _college_copy(signup: CodesignSignup, date: str) -> list[str]:
 
 @router.post("/codesign/college/signups")
 async def college_sign_up(data: CollegeSignupIn, db: AsyncSession = Depends(get_db)):
-    """A college student signs up for one date. No parent: they agree for themselves, so a sign-up
-    with both boxes ticked is confirmed at once and holds its seat."""
+    """A college student signs up. No parent: they agree for themselves, so a sign-up with both
+    boxes ticked is confirmed at once."""
     if _is_bot(data.company, data.elapsed_ms):
         return {"success": True}
 
     now = _now()
-    if now >= COLLEGE_SIGNUPS_CLOSE_AT:
-        raise HTTPException(status_code=400, detail="Sign-ups have closed.")
 
     first_name, last_name = data.first_name.strip(), data.last_name.strip()
     if not (first_name and last_name):
@@ -303,41 +262,31 @@ async def college_sign_up(data: CollegeSignupIn, db: AsyncSession = Depends(get_
                                                     "opened. Please reload the page.")
     email = data.email.lower().strip()
     await _refuse_too_many(db, {email}, now)
-    # One session each, so one seat per student: a second tap or a second date would hold a seat
-    # someone else could have.
+    # One sign-up each, so a second tap does not make a second one.
     already = (await db.execute(select(func.count()).select_from(CodesignSignup).where(
         CodesignSignup.audience == COLLEGE, CodesignSignup.teen_email == email))).scalar()
     if already:
-        raise HTTPException(status_code=409, detail="This email is already signed up. To change your "
-                                                    "date, email sally@floatcbt.com.")
-
-    # College sessions only: a high school date is "not one of the dates" here.
-    found = await _sessions_of(db, COLLEGE, lock_ids=[data.session_id])
-    if not found:
-        raise HTTPException(status_code=422, detail="Pick one date.")
-    session = found[0]
-    if (await _taken(db, now)).get(session.id, 0) >= session.seats:
-        raise HTTPException(status_code=409, detail=f"{_when(session)} is full. Please pick another date.")
+        raise HTTPException(status_code=409, detail="This email is already signed up. Questions? "
+                                                    "Email sally@floatcbt.com.")
 
     signup = CodesignSignup(
         audience=COLLEGE, teen_first_name=first_name, teen_last_name=last_name, teen_age=data.age,
-        teen_email=email, session1_id=session.id,
+        teen_email=email,
         agrees_to_recording=True, agrees_to_take_part=True, agreed_at=now,
         agreement_version=codesign_agreement.AGREEMENT_VERSION,
     )
     db.add(signup)
     await db.commit()
 
-    date = _when(session)
     await email_service.send_codesign_email(
         to_email=email,
         subject="You're signed up to help design Float",
         heading=f"Thanks, {first_name}. You're signed up.",
-        paragraphs=_college_copy(signup, date),
+        paragraphs=_college_copy(signup),
     )
     name = _short_name(first_name, last_name)
     await _tell_the_team(db, f"New co-design sign-up, college: {name}",
-                         f"{name} (college) signed up for {date}.")
+                         f"{name} (college) signed up. They have no date yet.")
     return {"success": True}
 
 
@@ -354,6 +303,9 @@ async def _by_token(db: AsyncSession, token: str, lock: bool = False) -> Codesig
 
 
 async def _dates(db: AsyncSession, signup: CodesignSignup) -> list[str]:
+    """A November sign-up's two dates, or none for one made since the dates were dropped."""
+    if signup.session1_id is None:
+        return []
     s1 = await db.get(CodesignSession, signup.session1_id)
     s2 = await db.get(CodesignSession, signup.session2_id)
     return [_when(s1), _when(s2)]
@@ -361,7 +313,7 @@ async def _dates(db: AsyncSession, signup: CodesignSignup) -> list[str]:
 
 @router.get("/codesign/permission/{token}")
 async def read_permission(token: str, db: AsyncSession = Depends(get_db)):
-    """What the parent sees: the form, the teen's first name and the two dates. Nothing else about
+    """What the parent sees: the form, the teen's first name and the two dates, if any. Nothing else about
     the teen or the parent, so the link alone gives away no surname, email or age."""
     signup = await _by_token(db, token)
     dates = await _dates(db, signup)
@@ -417,8 +369,9 @@ def _copy_paragraphs(signup: CodesignSignup, dates: list[str], confirmed: bool) 
     f = codesign_form
     teen = signup.teen_first_name
     when = _stamp(signup.form_submitted_at)
-    outcome = (f"{teen} is confirmed for both sessions. Sally will send the video invites before the "
-               "first session." if confirmed else
+    next_step = ("Sally will send the video invites before the first session." if dates else
+                 "Sally will email you to arrange the sessions.")
+    outcome = (f"{teen} is confirmed for both sessions. {next_step}" if confirmed else
                f"The form says no to taking part, so {teen} will not take part and their places have "
                "been released.")
     return [
@@ -492,6 +445,9 @@ async def send_permission_form(token: str, data: PermissionIn, db: AsyncSession 
             paragraphs=[
                 f"Permission is recorded for you to join on {dates[0]}, and {dates[1]}.",
                 "Sally will send the video invites before the first session.",
+            ] if dates else [
+                "Permission is recorded for you to join the sessions.",
+                "Sally will email you to arrange them.",
             ],
         )
     else:
@@ -508,11 +464,14 @@ async def send_permission_form(token: str, data: PermissionIn, db: AsyncSession 
     name = _short_name(signup.teen_first_name, signup.teen_last_name)
     if confirmed:
         await _tell_the_team(db, f"Co-design, high school: {name} confirmed",
-                             f"{name}'s parent gave permission. Their dates: {dates[0]}, and {dates[1]}.")
+                             f"{name}'s parent gave permission. " + (
+                                 f"Their dates: {dates[0]}, and {dates[1]}." if dates else
+                                 "They have no dates yet."))
     else:
         await _tell_the_team(db, f"Co-design, high school: {name} won't take part",
-                             f"The permission form says no, so {name} won't take part. Their dates "
-                             f"were {dates[0]}, and {dates[1]}. Those seats are free again.")
+                             f"The permission form says no, so {name} won't take part." + (
+                                 f" Their dates were {dates[0]}, and {dates[1]}. Those seats are free "
+                                 "again." if dates else ""))
     return {"success": True, "confirmed": confirmed, "already": False}
 
 
@@ -520,7 +479,8 @@ async def send_permission_form(token: str, data: PermissionIn, db: AsyncSession 
 
 async def _signups_by_session(db: AsyncSession) -> dict:
     """Every session with who signed up for it, high school under "sessions" (as before college
-    existed) and college under "college_sessions". The one source for both routes below, so the admin
+    existed) and college under "college_sessions". Sign-ups with no dates, in the order they came,
+    under "unscheduled" and "college_unscheduled". The one source for both routes below, so the admin
     dashboard and the viewers' page cannot show different things."""
     now = _now()
     taken = await _taken(db, now)
@@ -547,7 +507,8 @@ async def _signups_by_session(db: AsyncSession) -> dict:
             "parent_session_phone": s.parent_session_phone,
             "parent_phone": s.parent_phone,
             "parent_contact_email": s.parent_contact_email,
-            "hold_ends_at": (s.created_at + HOLD).isoformat(),
+            # Only a November sign-up with dates held seats.
+            "hold_ends_at": (s.created_at + HOLD).isoformat() if s.session1_id else None,
             "created_at": s.created_at.isoformat(),
         }
 
@@ -577,9 +538,14 @@ async def _signups_by_session(db: AsyncSession) -> dict:
             for sess in await _sessions_of(db, audience)
         ]
 
+    def unscheduled(audience: str, out) -> list[dict]:
+        return [out(s) for s in signups if s.audience == audience and s.session1_id is None]
+
     return {
         "sessions": await group(HIGH_SCHOOL, high_school),
         "college_sessions": await group(COLLEGE, college),
+        "unscheduled": unscheduled(HIGH_SCHOOL, high_school),
+        "college_unscheduled": unscheduled(COLLEGE, college),
     }
 
 
@@ -628,9 +594,12 @@ def _short_name(first: str, last: str) -> str:
     return f"{first} {last[:1].upper()}."
 
 
-def _summary_lines(heading: str, sessions: list[dict], name_and_status) -> list[str]:
-    everyone = {s["id"] for sess in sessions for s in sess["signups"]}
+def _summary_lines(heading: str, sessions: list[dict], unscheduled: list[dict], name_and_status) -> list[str]:
+    everyone = {s["id"] for sess in sessions for s in sess["signups"]} | {s["id"] for s in unscheduled}
     lines = [f"{heading}: {len(everyone)} signed up so far."]
+    if unscheduled:
+        lines.append(f"{heading} · no dates yet: "
+                     + ", ".join(name_and_status(s) for s in unscheduled) + ".")
     for sess in sessions:
         people = ", ".join(name_and_status(s) for s in sess["signups"])
         lines.append(f"{heading} · {sess['label']}: {sess['taken']} of {sess['seats']} seats taken. "
@@ -654,10 +623,10 @@ async def _tell_the_team(db: AsyncSession, subject: str, happened: str) -> None:
         listing = await _signups_by_session(db)
         paragraphs = [
             happened,
-            *_summary_lines("High school", listing["sessions"], lambda s: (
+            *_summary_lines("High school", listing["sessions"], listing["unscheduled"], lambda s: (
                 f"{_short_name(s['teen_first_name'], s['teen_last_name'])} "
                 f"({_STATUS_WORDS[s['permission']]})")),
-            *_summary_lines("College", listing["college_sessions"], lambda s: (
+            *_summary_lines("College", listing["college_sessions"], listing["college_unscheduled"], lambda s: (
                 f"{_short_name(s['first_name'], s['last_name'])} (confirmed)")),
         ]
         for address in to:
