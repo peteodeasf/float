@@ -158,7 +158,7 @@ export function SetupQuestions({ rung, form, first }: { rung: AvoidanceBehavior;
         <div style={{ display: 'flex', gap: 8 }}>
           <input value={safety.own} onChange={e => { form.markTouched(); safety.setOwn(e.target.value) }}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addOwn() } }}
-            placeholder="Another, in their words" aria-label="Add another"
+            placeholder="Add a different one" aria-label="Add another"
             style={{ flex: 1, fontSize: 14, padding: '8px 10px', borderRadius: 'var(--float-radius-control)', border: '1px solid var(--float-border-strong)' }} />
           <button onClick={addOwn} disabled={!safety.own.trim()} style={choice(false)}>Add</button>
         </div>
