@@ -17,11 +17,20 @@ export interface Column {
 export interface Counts { tried: number; done: number; hard: number; missed: number; of: number }
 
 /** yyyy-mm-dd in the viewer's own time, which is how plan dates are kept. */
-export function localDay(iso: string): string {
-  const d = new Date(iso)
+export function localDay(at: string | Date): string {
+  const d = new Date(at)
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
+
+const PENDING = new Set(['planned', 'committed'])
+/** The exposures on a rung the child has not started, newest first. */
+export const pendingOn = (rungId: string, experiments: PlannedExperiment[]) =>
+  experiments.filter(e => e.avoidance_behavior_id === rungId && PENDING.has(e.status))
+    .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+/** Set up: answered up to the child's confidence, at any level (Peter, 2026-12-03). */
+export const setUpOn = (rungId: string, experiments: PlannedExperiment[]) =>
+  pendingOn(rungId, experiments).find(e => !!e.confidence_level) ?? null
 
 /** The day an exposure belongs to: when it was done or found too hard, else when it is due. */
 export function dayOf(e: PlannedExperiment): string | null {

@@ -288,6 +288,14 @@ async def unanswered_accommodations(db: AsyncSession, plan: ActionPlan, parent_i
 
 # ── Saving a plan whole ──────────────────────────────────────────────────────
 
+async def check_on_ladder(db: AsyncSession, patient_id: uuid.UUID, rung_ids: set[uuid.UUID]) -> None:
+    """404 unless every one of these rungs is on this child's own ladder."""
+    mine = set((await db.execute(
+        _ladder_rung_ids(patient_id).where(AvoidanceBehavior.id.in_(rung_ids)))).scalars().all())
+    if mine != rung_ids:
+        raise _404("Step")
+
+
 def _ladder_rung_ids(patient_id: uuid.UUID):
     """The ids of the rungs on this child's ladder."""
     tp_ids = select(TreatmentPlan.id).where(TreatmentPlan.patient_id == patient_id)
@@ -304,8 +312,8 @@ def _ladder_rung_ids(patient_id: uuid.UUID):
 async def _check_item(db: AsyncSession, patient_id: uuid.UUID, kind: str, data: dict, *, new: bool,
                       complete: bool = True) -> None:
     """A link must point at this child's own rung or accommodation, or a published page.
-    complete=False is a draft's save: a line may be blank and an exposure not yet set up with High
-    confidence. Sharing checks both."""
+    complete=False is a draft's save: a line may be blank and an exposure not yet set up. Sharing
+    checks both."""
     tp_ids = select(TreatmentPlan.id).where(TreatmentPlan.patient_id == patient_id)
     if kind not in ITEM_KINDS:
         raise HTTPException(status_code=422, detail="Unknown kind")
@@ -319,20 +327,21 @@ async def _check_item(db: AsyncSession, patient_id: uuid.UUID, kind: str, data: 
             _ladder_rung_ids(patient_id).where(AvoidanceBehavior.id == rid))).scalar_one_or_none()
         if ok is None:
             raise _404("Step")
-        # An exposure goes on the plan only once it is set up with the child's confidence High
-        # (Peter, 2026-11-27). Checked when it is added; a line already on the plan keeps its place
-        # after the child has done it.
+        # The family sees an exposure only once it is set up with the child: answered up to their
+        # confidence. High is recommended, not required (Peter, 2026-12-03; it was required from
+        # 2026-11-27). Checked when it is added; a line already on the plan keeps its place after
+        # the child has done it. docs/plans/action-plan-scheduling.md
         if new and complete:
             ready = (await db.execute(
                 select(Experiment.id).where(
                     Experiment.patient_id == patient_id,
                     Experiment.avoidance_behavior_id == rid,
                     Experiment.status.in_(PENDING_EXPERIMENT),
-                    Experiment.confidence_level == "high",
+                    Experiment.confidence_level.is_not(None),
                 ).limit(1)
             )).scalar_one_or_none()
             if ready is None:
-                raise HTTPException(status_code=422, detail="Set it up with High confidence first")
+                raise HTTPException(status_code=422, detail="Set it up first")
     elif kind == "accommodation":
         aid = data.get("accommodation_behavior_id")
         if not aid:
@@ -495,7 +504,7 @@ async def delete_plan(db: AsyncSession, plan: ActionPlan) -> None:
 
 
 async def _share(db: AsyncSession, plan: ActionPlan) -> None:
-    """Check every line as the family will see it, then share. Every exposure is checked for a High
+    """Check every line as the family will see it, then share. Every exposure is checked for a
     set-up here, since the family has not seen any of them yet. A shared plan still running when
     this one starts ends that same day, so what is recorded at the session that ends it still
     counts for it."""

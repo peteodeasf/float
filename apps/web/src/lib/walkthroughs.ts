@@ -110,8 +110,9 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     before: 'You need at least one rung on the ladder.',
     steps: [
       { id: 'start', title: 'Start a plan', body: 'Click + New action plan and set its dates.' },
-      { id: 'fill', title: 'Fill it in', body: 'Add lines under each section. Save draft keeps it unfinished, and the family cannot see it.' },
-      { id: 'share', title: 'Share it', body: 'Share with family, or Save and share. Every line needs text, and every exposure has to be set up with High confidence.' },
+      { id: 'fill', title: 'Fill it in', body: 'Add lines under each section. Save keeps it as a draft, and the family cannot see it.' },
+      { title: 'Set up and schedule', body: 'Set up and schedule goes through each exposure with the child, then picks the days for all of them at once. High confidence is recommended.' },
+      { id: 'share', title: 'Share it', body: 'Share with family, on the draft. Every line needs text, and every exposure has to be set up.' },
       { title: 'Check in on it', body: 'Tick what was done, record exposures, and answer how each accommodation went. + Note adds a note only you see.' },
       { title: 'Look back', body: 'Earlier action plans lists the ones that ended.' },
     ],

@@ -15,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.models.action_plan import ActionPlan, ActionPlanItem
 from app.models.patient import PatientProfile
-from app.schemas.experiment import ExperimentAfterState
-from app.services.experiment_service import record_for_child
+from app.schemas.experiment import ExperimentAfterState, ExposureSchedule
+from app.services.experiment_service import record_for_child, schedule_exposures
 from app.api.routers.patients import get_practitioner_context, get_permitted_patient
 from app.services import action_plan_service as svc
 from app.services.patient_access_service import get_patient_for_practitioner, patient_of_record
@@ -127,6 +127,18 @@ async def create_action_plan(
     plan = await svc.create_plan(db, patient_id, practitioner.organization_id, practitioner.id,
                                  data.starts_on, data.ends_on, _items(data), draft=data.draft)
     return await _one(db, plan)
+
+
+@router.post("/patients/{patient_id}/exposures/schedule", status_code=status.HTTP_204_NO_CONTENT)
+async def schedule_plan_exposures(
+    patient_id: uuid.UUID,
+    data: ExposureSchedule,
+    db: AsyncSession = Depends(get_db),
+    _access: PatientProfile = Depends(get_permitted_patient),
+):
+    """Schedule the exposures on an action plan in one go. Each rung must be on this child's own
+    ladder and already set up. docs/plans/action-plan-scheduling.md"""
+    await schedule_exposures(db, patient_id, data.items, data.starts_at, data.ends_at)
 
 
 @router.put("/action-plans/{action_plan_id}")

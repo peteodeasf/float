@@ -145,8 +145,8 @@ describe('the other screens', () => {
   it('action plan: what keeps a draft from being shared', () => {
     expect(at('action-plan')).toMatchObject({ go: 'ladder', next: null })
     const draft = plan('draft', [{ kind: 'reward', text: ' ' }, { kind: 'exposure', avoidance_behavior_id: 'r1' }, { kind: 'exposure', avoidance_behavior_id: 'r2' }])
-    const p = at('action-plan', { rungs: [rung('r1', 3)], plans: [draft], experiments: [exposure(), exposure({ avoidance_behavior_id: 'r2', confidence_level: 'medium' })] })
-    expect(p.steps['fill']?.status).toBe("One line is blank. Fill it in or remove it. One exposure isn't set up with High confidence yet. Set it up before you share the plan.")
+    const p = at('action-plan', { rungs: [rung('r1', 3)], plans: [draft], experiments: [exposure(), exposure({ avoidance_behavior_id: 'r2', confidence_level: null })] })
+    expect(p.steps['fill']?.status).toBe("One line is blank. Fill it in or remove it. One exposure isn't set up yet. Set it up before you share the plan.")
     expect(p.next).toBe('fill')
   })
 

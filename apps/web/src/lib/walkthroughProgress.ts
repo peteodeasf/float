@@ -14,7 +14,7 @@ import type { SessionNote } from '../api/session_notes'
 import type { AvoidanceBehavior, DownwardArrow, PlannedExperiment, TriggerSituation } from '../api/treatment'
 import { arrowDoneOn } from '../pages/practitioner/ladderEditor'
 import { canBuildSummary, isApproved, MIN_RUNGS, OBSERVATIONS_NEEDED } from './clinicianGuide'
-import { columnsFor, countsOf, exposureRungs, localDay, planToShow, sharedPlans } from './planProgress'
+import { columnsFor, countsOf, exposureRungs, localDay, planToShow, setUpOn, sharedPlans } from './planProgress'
 import { WALKTHROUGHS, type WalkthroughId } from './walkthroughs'
 
 export interface Facts {
@@ -198,8 +198,8 @@ export function progressFor(id: WalkthroughId, f: Facts): Progress | null {
       const shared = sharedPlans(f.plans)
       const live = shared.some(p => p.state === 'current' || p.state === 'upcoming')
       const experiments = f.experiments
-      const notReady = draft?.items.filter(i => i.kind === 'exposure' && i.avoidance_behavior_id && !experiments.some(e =>
-        e.avoidance_behavior_id === i.avoidance_behavior_id && isPending(e) && e.confidence_level === 'high')).length ?? 0
+      const notReady = draft?.items.filter(i => i.kind === 'exposure' && i.avoidance_behavior_id
+        && !setUpOn(i.avoidance_behavior_id, experiments)).length ?? 0
       const blank = draft?.items.filter(isBlank).length ?? 0
       const gone = draft?.items.filter(i =>
         (i.kind === 'exposure' && !i.avoidance_behavior_id) || (i.kind === 'accommodation' && !i.accommodation_behavior_id)).length ?? 0
@@ -208,7 +208,7 @@ export function progressFor(id: WalkthroughId, f: Facts): Progress | null {
         empty && 'The draft has nothing on it yet. Add at least one line.',
         blank > 0 && `${cap(count(blank, 'line is', 'lines are'))} blank. Fill ${blank === 1 ? 'it' : 'them'} in or remove ${blank === 1 ? 'it' : 'them'}.`,
         gone > 0 && `${cap(count(gone, 'line points', 'lines point'))} to a rung or accommodation that was deleted. Remove ${gone === 1 ? 'it' : 'them'}.`,
-        notReady > 0 && `${cap(count(notReady, "exposure isn't", "exposures aren't"))} set up with High confidence yet. Set ${notReady === 1 ? 'it' : 'them'} up before you share the plan.`,
+        notReady > 0 && `${cap(count(notReady, "exposure isn't", "exposures aren't"))} set up yet. Set ${notReady === 1 ? 'it' : 'them'} up before you share the plan.`,
       ].filter(Boolean).join(' ')
       return progress(id, f, {
         past: !!draft || live, go: 'ladder',
