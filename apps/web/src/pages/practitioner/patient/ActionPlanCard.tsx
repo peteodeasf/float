@@ -23,18 +23,21 @@ import { SetupAndSchedule } from './SetupAndSchedule'
 import { localDay, pendingOn, setUpOn } from '../../../lib/planProgress'
 import { RecordExposureSheet } from './RecordExposureSheet'
 import { card, range } from './actionPlanCardStyle'
+import { DTBadge } from './shared'
+import { participantColors } from '../../../components/ui/participantColors'
 
 const cardHeader: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', padding: '12px 20px', borderBottom: '1px solid var(--float-border)' }
 const sectionLabel: CSSProperties = { fontSize: 11, fontWeight: 700, color: 'var(--float-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }
 // The editor's sections: a pale band with the Case Summary's teal heading, then named groups.
 // Mockup agreed with Peter 2026-11-27: https://claude.ai/artifact/3bRyryh7o8z9KDdaQ7TmqY.
-const sectionBand: CSSProperties = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '12px 20px', background: 'var(--float-surface-muted)', borderBottom: '1px solid var(--float-border)' }
+const sectionBand: CSSProperties = { padding: '12px 20px', background: 'var(--float-surface-muted)', borderBottom: '1px solid var(--float-border)' }
 const sectionTitle: CSSProperties = { fontSize: 12, fontWeight: 700, color: 'var(--float-primary)', textTransform: 'uppercase', letterSpacing: '0.06em' }
 const groupTitle: CSSProperties = { fontSize: 13, fontWeight: 600, color: 'var(--float-text)' }
-const row: CSSProperties = { border: '1px solid var(--float-border)', borderRadius: 'var(--float-radius-card)', padding: '10px 13px', display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--float-surface)' }
+// Plain rows with a line between them, not cards inside the card (Peter, 2026-12-03).
+// Mockup: https://claude.ai/artifact/PDG74t1uvKiZfuxyPapMx6
+const row: CSSProperties = { padding: '10px 0', borderBottom: '1px solid var(--float-border)', display: 'flex', flexDirection: 'column', gap: 4 }
 const rowTitle: CSSProperties = { flex: 1, fontSize: 14, fontWeight: 600, color: 'var(--float-text)' }
 const field: CSSProperties = { fontFamily: 'inherit', fontSize: 12, padding: '6px 8px', border: '1px solid var(--float-border)', borderRadius: 6, boxSizing: 'border-box', color: 'var(--float-text)', background: 'var(--float-surface)' }
-const titleField: CSSProperties = { ...field, flex: 1, fontSize: 14, fontWeight: 600, padding: '5px 8px' }
 const hint: CSSProperties = { fontSize: 12, color: 'var(--float-text-hint)', margin: 0 }
 const removeBtn: CSSProperties = { background: 'none', border: 'none', color: 'var(--float-text-hint)', cursor: 'pointer', fontSize: 14, padding: '0 2px' }
 const linkBtn: CSSProperties = { background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--float-primary)' }
@@ -350,62 +353,67 @@ function AddExposure({ patientId, onAdd, onClose, usedRungIds }: {
   )
 }
 
-/** Pick from the Library, then one of its examples or your own; or write one with no page. */
+/** One "+ Add" button that opens a list, the way Add an exposure does: each Library page, then
+ *  "Write your own" at the bottom. A page with examples opens them, with its own "Write your own".
+ *  (Peter, 2026-12-03; mockup https://claude.ai/artifact/PDG74t1uvKiZfuxyPapMx6) */
 function ToolAdder({ pages, onAdd, parentOnly }: { pages: ToolPage[]; parentOnly: boolean; onAdd: (d: Draft) => void }) {
+  const [open, setOpen] = useState(false)
   const [page, setPage] = useState<ToolPage | null>(null)
-  const [own, setOwn] = useState<string | null>(null)
-  const [free, setFree] = useState('')
-  const reset = () => { setPage(null); setOwn(null) }
+  const [own, setOwn] = useState('')
+  const title = parentOnly ? 'Add a strategy' : 'Add a tool or strategy'
+  const close = () => { setOpen(false); setPage(null); setOwn('') }
   const fromPage = (p: ToolPage, label: string, extra: Partial<Draft>) =>
     onAdd({ key: newKey(), kind: 'tool', tool_id: p.id, label, tool_name: label !== p.name ? p.name : null, parent_only: p.audience === 'parent', ...extra })
-  const pick = (id: string) => {
-    const p = pages.find(x => x.id === id)
-    if (!p) return reset()
-    if (p.examples.length === 0) { fromPage(p, p.name, { summary: p.summary }); reset() } else setPage(p)
+  if (!open) return <div><button onClick={() => setOpen(true)} style={btn('secondary', 'sm')}>+ {title}</button></div>
+
+  const choice = (key: string, name: string, sub: string | null | undefined, pick: () => void) => (
+    <div key={key} style={{ border: '1px solid var(--float-border)', borderRadius: 10, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--float-text)' }}>{name}</div>
+        {sub && <div style={{ fontSize: 12, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>}
+      </div>
+      <button aria-label={`Add ${name}`} onClick={pick} style={btn('primary', 'sm')}>Add</button>
+    </div>
+  )
+  const addOwn = () => {
+    const v = own.trim()
+    if (!v) return
+    if (page) fromPage(page, v, { text: v })
+    else onAdd({ key: newKey(), kind: 'tool', text: v, label: v, parent_only: parentOnly })
+    close()
   }
   return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-      {pages.length > 0 && (
-        <select aria-label="Add a tool or strategy" value={page?.id ?? ''} onChange={e => { setOwn(null); pick(e.target.value) }}
-          style={{ ...btn('secondary', 'sm'), paddingRight: 6 }}>
-          <option value="">+ Add a tool or strategy</option>
-          {pages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      )}
-      {page && (
-        <select aria-label={`Which one from ${page.name}`} value={own !== null ? '__own' : ''}
-          onChange={e => {
-            const v = e.target.value
-            if (v === '__own') { setOwn(''); return }
-            const ex = page.examples.find(x => x.id === v)
-            if (ex) { fromPage(page, ex.name, { tool_example_id: ex.id, summary: ex.how_used }); reset() }
-          }}
-          style={{ ...field, height: 28 }}>
-          <option value="">Which one?</option>
-          {page.examples.map(ex => <option key={ex.id} value={ex.id}>{ex.name}</option>)}
-          <option value="__own">Write your own</option>
-        </select>
-      )}
-      {page && own !== null && <>
-        <input aria-label={`Your own from ${page.name}`} autoFocus value={own} placeholder="Write it here" style={{ ...field, flex: '1 1 200px' }} onChange={e => setOwn(e.target.value)} />
-        <button disabled={!own.trim()} onClick={() => { fromPage(page, own.trim(), { text: own.trim() }); reset() }} style={btn('secondary', 'sm')}>Add</button>
-      </>}
-      {!page && <>
-        <input aria-label="Write your own tool or strategy" value={free} placeholder={pages.length > 0 ? 'or write your own' : 'Write a tool or strategy'}
-          style={{ ...field, flex: '1 1 240px' }} onChange={e => setFree(e.target.value)} />
-        <button disabled={!free.trim()} onClick={() => { onAdd({ key: newKey(), kind: 'tool', text: free.trim(), label: free.trim(), parent_only: parentOnly }); setFree('') }}
-          style={btn('secondary', 'sm')}>Add</button>
-      </>}
+    <div style={{ border: '1px solid var(--float-primary)', borderRadius: 'var(--float-radius-card)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--float-primary)' }}>{page ? page.name : title}</span>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
+          {page && <button onClick={() => { setPage(null); setOwn('') }} style={btn('quiet', 'sm')}>Back</button>}
+          <button onClick={close} style={btn('quiet', 'sm')}>Cancel</button>
+        </div>
+      </div>
+      {page
+        ? page.examples.map(ex => choice(ex.id, ex.name, ex.how_used, () => { fromPage(page, ex.name, { tool_example_id: ex.id, summary: ex.how_used }); close() }))
+        : pages.map(p => choice(p.id, p.name, p.summary, () => {
+            if (p.examples.length) { setPage(p); setOwn('') } else { fromPage(p, p.name, { summary: p.summary }); close() }
+          }))}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input aria-label={page ? `Your own from ${page.name}` : 'Write your own tool or strategy'} value={own} placeholder="Write your own"
+          onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addOwn() }} style={{ ...field, flex: 1, fontSize: 13 }} />
+        <button disabled={!own.trim()} onClick={addOwn} style={btn('secondary', 'sm')}>Add</button>
+      </div>
     </div>
   )
 }
 
-function Section({ label, aside, children, first }: { label: string; aside: string; children: ReactNode; first?: boolean }) {
+/** A section of the plan. The child's work is the child's purple and the parent's the parent's teal,
+ *  the colors the session notes use for them (participantColors.ts). Rewards keep the plain band. */
+function Section({ label, who, children, first }: { label: string; who?: 'child' | 'parent'; children: ReactNode; first?: boolean }) {
+  const tone = who ? participantColors(who) : null
+  const band = { ...sectionBand, ...(tone ? { background: tone.bg } : {}), ...(first ? {} : { borderTop: '1px solid var(--float-border)' }) }
   return (
     <section>
-      <div style={first ? sectionBand : { ...sectionBand, borderTop: '1px solid var(--float-border)' }}>
-        <span style={sectionTitle}>{label}</span>
-        <span style={{ fontSize: 12, color: 'var(--float-text-secondary)' }}>{aside}</span>
+      <div style={band}>
+        <span style={{ ...sectionTitle, ...(tone ? { color: tone.text } : {}) }}>{label}</span>
       </div>
       <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 28 }}>{children}</div>
     </section>
@@ -424,7 +432,70 @@ function Group({ label, status, children }: { label: string; status?: ReactNode;
 
 /** The lines in a group, or nothing when there are none, so an empty group has no extra gap. */
 function Lines({ children }: { children: ReactNode[] }) {
-  return children.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{children}</div> : null
+  return children.length ? <div style={{ borderTop: '1px solid var(--float-border)' }}>{children}</div> : null
+}
+
+/** Text that reads as text, and turns into a box when clicked. */
+function EditableText({ value, label, placeholder, onChange, small }: {
+  value: string; label: string; placeholder?: string; onChange: (v: string) => void; small?: boolean
+}) {
+  const [editing, setEditing] = useState(false)
+  const look: CSSProperties = small
+    ? { fontSize: 12, fontWeight: 400, color: 'var(--float-text-secondary)' }
+    : { fontSize: 14, fontWeight: 600, color: 'var(--float-text)' }
+  if (editing) {
+    return <input aria-label={label} autoFocus value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)}
+      onBlur={() => setEditing(false)} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setEditing(false) }}
+      style={{ ...field, ...look, width: '100%', padding: '4px 8px' }} />
+  }
+  return (
+    <button onClick={() => setEditing(true)} aria-label={`${label}: ${value || placeholder || ''}`} title="Click to change it"
+      style={{ ...look, background: 'none', border: 'none', padding: 0, margin: 0, fontFamily: 'inherit', textAlign: 'left', cursor: 'text', ...(value.trim() ? {} : { color: 'var(--float-text-hint)', fontWeight: 400 }) }}>
+      {value.trim() ? value : placeholder}
+    </button>
+  )
+}
+
+/** One line on the plan: what it is, what sits beside it, and its note. The note is a "+ Note" link
+ *  until there is one; then it is one gray line, clicked to change. */
+function LineRow({ title, aside, below, note, onNote, remove }: {
+  title: ReactNode; aside?: ReactNode; below?: ReactNode; note?: string | null; onNote?: (v: string) => void; remove: ReactNode
+}) {
+  const [noting, setNoting] = useState(false)
+  const hasNote = !!(note ?? '').trim()
+  return (
+    <div style={row}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>{title}</div>
+        {aside}
+        {onNote && !hasNote && !noting && <button onClick={() => setNoting(true)} style={linkBtn}>+ Note</button>}
+        {remove}
+      </div>
+      {below}
+      {onNote && (noting
+        ? <input aria-label="Note for the patient" autoFocus value={note ?? ''} placeholder="Add a note for the patient" style={field}
+            onChange={e => onNote(e.target.value)} onBlur={() => setNoting(false)} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setNoting(false) }} />
+        : hasNote && (
+          <button onClick={() => setNoting(true)} title="Click to change it"
+            style={{ background: 'none', border: 'none', padding: 0, fontFamily: 'inherit', textAlign: 'left', cursor: 'text', fontSize: 12.5, color: 'var(--float-text-secondary)' }}>
+            Note: {note}
+          </button>
+        ))}
+    </div>
+  )
+}
+
+/** A "+ Add …" button that opens the controls for adding, with a Cancel. */
+function Adder({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  if (!open) return <div><button onClick={() => setOpen(true)} style={btn('secondary', 'sm')}>{label}</button></div>
+  const close = () => setOpen(false)
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      {children(close)}
+      <button onClick={close} style={btn('quiet', 'sm')}>Cancel</button>
+    </div>
+  )
 }
 
 export function PlanEditor({ patientId, childName, plan, saving, error, onSave, onCancel }: {
@@ -469,28 +540,25 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
   }
 
   const removeX = (d: Draft) => <button aria-label={`Remove ${d.label}`} title="Remove" onClick={() => remove(d.key)} style={removeBtn}>×</button>
-  const noteBox = (d: Draft) => (
-    <input aria-label={`Note on ${d.label}`} value={d.note ?? ''} placeholder="Add a note for the patient" style={field}
-      onChange={e => patch(d.key, { note: e.target.value })} />
-  )
+  const onNote = (d: Draft) => (v: string) => patch(d.key, { note: v })
   // Rewording keeps the line's link; an example reworded becomes this plan's own words.
   const wording = (d: Draft) => (
-    <input aria-label="Wording on this plan" value={d.label} style={titleField}
-      onChange={e => { const v = e.target.value; patch(d.key, { label: v, text: v, tool_example_id: d.kind === 'tool' ? null : d.tool_example_id }) }} />
+    <EditableText label="Wording on this plan" value={d.label}
+      onChange={v => patch(d.key, { label: v, text: v, tool_example_id: d.kind === 'tool' ? null : d.tool_example_id })} />
   )
-  const libraryName = (d: Draft) => {
+  // The Library page it comes from, then what it is, on one gray line.
+  const toolRow = (d: Draft) => {
     const page = pageOf(d.tool_id, tools)
-    return page ? <LibraryLink page={page}>{page.name}</LibraryLink> : d.tool_name
+    const from = page ? <LibraryLink page={page}>{page.name}</LibraryLink> : d.tool_name
+    return (
+      <LineRow key={d.key} title={wording(d)} note={d.note} onNote={onNote(d)} remove={removeX(d)}
+        below={(from || d.summary) && (
+          <span style={{ fontSize: 12.5, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {from}{from && d.summary && ' · '}{d.summary}
+          </span>
+        )} />
+    )
   }
-  const toolRow = (d: Draft) => (
-    <div key={d.key} style={row}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>{wording(d)}{removeX(d)}</div>
-      {d.tool_id && (pageOf(d.tool_id, tools) || d.tool_name) && <span style={{ fontSize: 11, color: 'var(--float-text-hint)' }}>From {libraryName(d)}</span>}
-      {!d.tool_id && <span style={{ fontSize: 11, color: 'var(--float-text-hint)' }}>Written in. No Library page.</span>}
-      {d.summary && <span style={{ fontSize: 12.5, color: 'var(--float-text-secondary)', lineHeight: 1.5 }}>{d.summary}</span>}
-      {noteBox(d)}
-    </div>
-  )
   const body = (): ItemIn[] => items.map(d => ({
     id: d.id, kind: d.kind, avoidance_behavior_id: d.avoidance_behavior_id, accommodation_behavior_id: d.accommodation_behavior_id,
     tool_id: d.tool_id, tool_example_id: d.tool_example_id, text: d.text, reward_for: d.reward_for, note: d.note,
@@ -522,25 +590,21 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
         </div>
       </div>
 
-      <Section label={`${childName}'s work`} aside={`What ${childName} practices this week`} first>
+      <Section label={`${childName}'s work`} who="child" first>
         {/* One status for the group and one button below it; nothing beside each exposure (Peter,
             2026-12-03). docs/plans/action-plan-scheduling.md */}
         <Group label="Exposures" status={exposures.some(notSetUp) && <span style={pill('none')}>Not set up</span>}>
           <Lines>
-            {of(i => i.kind === 'exposure').map(d => { const days = d.avoidance_behavior_id ? daysOf(d.avoidance_behavior_id) : ''; return (
-              <div key={d.key} style={row}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {wording(d)}
-                  {days && <span style={{ fontSize: 12, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap' }}>{days}</span>}
-                  {d.fear_level != null && <>
-                    <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--float-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Fear Level</span>
-                    <span style={{ width: 34, textAlign: 'center', fontSize: 14, fontWeight: 700, border: '1px solid var(--float-border)', borderRadius: 6, padding: '3px 0' }}>{d.fear_level}</span>
-                  </>}
-                  {removeX(d)}
-                </div>
-                {noteBox(d)}
-              </div>
-            )})}
+            {of(i => i.kind === 'exposure').map(d => {
+              const days = d.avoidance_behavior_id ? daysOf(d.avoidance_behavior_id) : ''
+              return (
+                <LineRow key={d.key} title={wording(d)} note={d.note} onNote={onNote(d)} remove={removeX(d)}
+                  aside={<>
+                    {days && <span style={{ fontSize: 12, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap' }}>{days}</span>}
+                    <DTBadge value={d.fear_level} label="Fear Level" />
+                  </>} />
+              )
+            })}
           </Lines>
           {addingExposure
             ? <AddExposure patientId={patientId} usedRungIds={usedRungs} onClose={() => setAddingExposure(false)}
@@ -556,14 +620,11 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
         </Group>
       </Section>
 
-      <Section label="Parent work" aside="What the parent works on this week">
+      <Section label="Parent work" who="parent">
         <Group label="Accommodations">
           <Lines>
             {of(i => i.kind === 'accommodation').map(d => (
-              <div key={d.key} style={row}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span style={rowTitle}>{d.label}</span>{removeX(d)}</div>
-                {noteBox(d)}
-              </div>
+              <LineRow key={d.key} title={<span style={rowTitle}>{d.label}</span>} note={d.note} onNote={onNote(d)} remove={removeX(d)} />
             ))}
           </Lines>
           {accommodations.length === 0
@@ -584,46 +645,39 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
         <Group label="How to help">
           <Lines>
             {of(i => i.kind === 'parent_instruction').map(d => (
-              <div key={d.key} style={row}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <input aria-label="How to help" value={d.text ?? ''} style={titleField} onChange={e => patch(d.key, { text: e.target.value, label: e.target.value })} />
-                  {removeX(d)}
-                </div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--float-text-secondary)' }}>
-                  <input type="checkbox" checked={!!d.share_with_child} onChange={e => patch(d.key, { share_with_child: e.target.checked })} />
-                  {childName} sees this too
-                </label>
-                {noteBox(d)}
-              </div>
+              <LineRow key={d.key} note={d.note} onNote={onNote(d)} remove={removeX(d)}
+                title={<EditableText label="How to help" value={d.text ?? ''} onChange={v => patch(d.key, { text: v, label: v })} />}
+                aside={
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap' }}>
+                    <input type="checkbox" checked={!!d.share_with_child} onChange={e => patch(d.key, { share_with_child: e.target.checked })} />
+                    {childName} sees this too
+                  </label>
+                } />
             ))}
           </Lines>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input aria-label="Add a line for the parent" value={instruction} placeholder="Add a line for the parent" style={{ ...field, flex: 1 }} onChange={e => setInstruction(e.target.value)} />
-            <button disabled={!instruction.trim()} onClick={() => { add({ key: newKey(), kind: 'parent_instruction', text: instruction.trim(), label: instruction.trim() }); setInstruction('') }} style={btn('secondary', 'sm')}>Add</button>
-          </div>
+          <Adder label="+ Add a line for the parent">{close => <>
+            <input aria-label="Add a line for the parent" autoFocus value={instruction} placeholder="Add a line for the parent" style={{ ...field, flex: 1 }} onChange={e => setInstruction(e.target.value)} />
+            <button disabled={!instruction.trim()} onClick={() => { add({ key: newKey(), kind: 'parent_instruction', text: instruction.trim(), label: instruction.trim() }); setInstruction(''); close() }} style={btn('secondary', 'sm')}>Add</button>
+          </>}</Adder>
         </Group>
       </Section>
 
-      <Section label="Rewards" aside={`What ${childName} earns, and for what`}>
+      <Section label="Rewards">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Lines>
             {of(i => i.kind === 'reward').map(d => (
-              <div key={d.key} style={row}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <input aria-label="Reward" value={d.text ?? ''} style={titleField} onChange={e => patch(d.key, { text: e.target.value, label: e.target.value })} />
-                  {removeX(d)}
-                </div>
-                <input aria-label="What it is for" value={d.reward_for ?? ''} placeholder="What it is for" style={field} onChange={e => patch(d.key, { reward_for: e.target.value })} />
-              </div>
+              <LineRow key={d.key} remove={removeX(d)}
+                title={<EditableText label="Reward" value={d.text ?? ''} onChange={v => patch(d.key, { text: v, label: v })} />}
+                aside={<EditableText small label="What it is for" placeholder="What it is for" value={d.reward_for ?? ''} onChange={v => patch(d.key, { reward_for: v })} />} />
             ))}
           </Lines>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input aria-label="New reward" value={reward.text} placeholder="The reward" style={{ ...field, flex: '1 1 200px' }} onChange={e => setReward({ ...reward, text: e.target.value })} />
+          <Adder label="+ Add a reward">{close => <>
+            <input aria-label="New reward" autoFocus value={reward.text} placeholder="The reward" style={{ ...field, flex: '1 1 200px' }} onChange={e => setReward({ ...reward, text: e.target.value })} />
             <input aria-label="What the new reward is for" value={reward.reward_for} placeholder="What it is for" style={{ ...field, flex: '1 1 200px' }} onChange={e => setReward({ ...reward, reward_for: e.target.value })} />
             <button disabled={!reward.text.trim()}
-              onClick={() => { add({ key: newKey(), kind: 'reward', text: reward.text.trim(), reward_for: reward.reward_for.trim() || null, label: reward.text.trim() }); setReward({ text: '', reward_for: '' }) }}
+              onClick={() => { add({ key: newKey(), kind: 'reward', text: reward.text.trim(), reward_for: reward.reward_for.trim() || null, label: reward.text.trim() }); setReward({ text: '', reward_for: '' }); close() }}
               style={btn('secondary', 'sm')}>Add</button>
-          </div>
+          </>}</Adder>
         </div>
       </Section>
 
