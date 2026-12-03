@@ -24,7 +24,7 @@ import { useSafetyPicker } from '../../../lib/useSafetyPicker'
 import { SAFETY_QUESTION_TYPES } from './shared'
 
 const question: CSSProperties = { fontSize: 16, fontWeight: 800, color: 'var(--float-primary-dark)', marginBottom: 10, display: 'block' }
-const textBox: CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 15, padding: '10px 12px', borderRadius: 'var(--float-radius-control)', border: '1px solid #cfe3de', resize: 'vertical', fontFamily: 'inherit' }
+const textBox: CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 15, padding: '10px 12px', borderRadius: 'var(--float-radius-control)', border: '1px solid var(--float-border-strong)', resize: 'vertical', fontFamily: 'inherit' }
 const choice = (on: boolean): CSSProperties => chip(on, 'md')
 
 /** The answers to one exposure's set-up, started from what is already known about the rung. */
@@ -114,7 +114,7 @@ export function SetupQuestions({ rung, form, first }: { rung: AvoidanceBehavior;
     <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: 'var(--float-primary-dark)', lineHeight: 1.3 }}>{rung.name}</h1>
-        {first && <p style={{ fontSize: 13.5, color: '#4b5a59', margin: 0 }}>Ask them each question and type what they say.</p>}
+        {first && <p style={{ fontSize: 13.5, color: 'var(--float-text-secondary)', margin: 0 }}>Ask them each question and type what they say.</p>}
       </div>
 
       <div>
@@ -134,7 +134,7 @@ export function SetupQuestions({ rung, form, first }: { rung: AvoidanceBehavior;
             onChange={e => form.setBip(Number(e.target.value))} style={{ flex: 1, accentColor: 'var(--float-primary)' }} />
           <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--float-primary)', width: 60, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{form.bip}%</span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: '#6b7a79', marginTop: 4, paddingRight: 76 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--float-text-secondary)', marginTop: 4, paddingRight: 76 }}>
           <span>Not at all</span><span>Completely</span>
         </div>
       </div>
@@ -159,7 +159,7 @@ export function SetupQuestions({ rung, form, first }: { rung: AvoidanceBehavior;
           <input value={safety.own} onChange={e => { form.markTouched(); safety.setOwn(e.target.value) }}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addOwn() } }}
             placeholder="Another, in their words" aria-label="Add another"
-            style={{ flex: 1, fontSize: 14, padding: '8px 10px', borderRadius: 'var(--float-radius-control)', border: '1px solid #cfe3de' }} />
+            style={{ flex: 1, fontSize: 14, padding: '8px 10px', borderRadius: 'var(--float-radius-control)', border: '1px solid var(--float-border-strong)' }} />
           <button onClick={addOwn} disabled={!safety.own.trim()} style={choice(false)}>Add</button>
         </div>
       </div>
@@ -186,19 +186,19 @@ export function SetupScreen({ label, onExit, exitLabel, bar, children }: {
 }) {
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={label}
-      style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', flexDirection: 'column', background: 'var(--teen-canvas, #eef4f3)' }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', flexDirection: 'column', background: 'var(--float-bg)' }}>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <div style={{ maxWidth: 760, margin: '0 auto', padding: '20px 20px 24px' }}>
           <button onClick={onExit}
-            style={{ fontSize: 13, fontWeight: 700, color: '#6b7a79', background: 'var(--float-surface)', border: '1px solid #dbe8e5', borderRadius: 'var(--float-radius-pill)', padding: '7px 14px', cursor: 'pointer', marginBottom: 16 }}>
+            style={{ fontSize: 13, fontWeight: 700, color: 'var(--float-text-secondary)', background: 'var(--float-surface)', border: '1px solid var(--float-border)', borderRadius: 'var(--float-radius-pill)', padding: '7px 14px', cursor: 'pointer', marginBottom: 16 }}>
             {exitLabel}
           </button>
-          <div style={{ background: 'var(--float-surface)', border: '1px solid #dde8e6', borderRadius: 'var(--float-radius-card)', padding: 24 }}>
+          <div style={{ background: 'var(--float-surface)', border: '1px solid var(--float-border)', borderRadius: 'var(--float-radius-card)', padding: 24 }}>
             {children}
           </div>
         </div>
       </div>
-      <div style={{ background: 'var(--float-surface)', borderTop: '1px solid #dde8e6' }}>
+      <div style={{ background: 'var(--float-surface)', borderTop: '1px solid var(--float-border)' }}>
         <div style={{ maxWidth: 760, margin: '0 auto', padding: '12px 20px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           {bar}
         </div>

@@ -33,12 +33,12 @@ function planDays(startsOn: string, endsOn: string): string[] {
 }
 
 const segment = (color: string): CSSProperties => ({ width: 26, height: 6, borderRadius: 3, background: color })
-const DONE = '#2f9e7a', NOW = 'var(--float-primary)', LATER = '#dbe7e4'
+const DONE = 'var(--float-success)', NOW = 'var(--float-primary)', LATER = 'var(--float-border)'
 
 function Progress({ colors, label }: { colors: string[]; label: string }) {
   return <>
     <div aria-hidden="true" style={{ display: 'flex', gap: 6 }}>{colors.map((c, i) => <span key={i} style={segment(c)} />)}</div>
-    <p style={{ fontSize: 12.5, fontWeight: 700, color: '#5b6b72', margin: 0 }}>{label}</p>
+    <p style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--float-text-secondary)', margin: 0 }}>{label}</p>
   </>
 }
 
@@ -162,7 +162,7 @@ function ScheduleStep({ patientId, childName, exposures, experiments, days, prog
   const short = (d: string) => fromDay(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   const today = localDay(new Date())
   const head: CSSProperties = { textAlign: 'center', fontSize: 11, fontWeight: 600, color: 'var(--float-text-secondary)', paddingBottom: 6, lineHeight: 1.35 }
-  const line = '1px solid #e3eeeb'
+  const line = '1px solid var(--float-border)'
 
   return (
     <SetupScreen label="Schedule the exposures" onExit={onExit} exitLabel="← Back to the plan"
@@ -178,7 +178,7 @@ function ScheduleStep({ patientId, childName, exposures, experiments, days, prog
       </>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 20 }}>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: 'var(--float-primary-dark)', lineHeight: 1.3 }}>When will you do them?</h1>
-        <p style={{ fontSize: 13.5, color: '#4b5a59', margin: 0 }}>Tick a day for each one. The plan runs {short(days[0])} to {short(days[days.length - 1])}.</p>
+        <p style={{ fontSize: 13.5, color: 'var(--float-text-secondary)', margin: 0 }}>Tick a day for each one. The plan runs {short(days[0])} to {short(days[days.length - 1])}.</p>
       </div>
       <div style={{ overflowX: 'auto' }}>
         <div role="table" aria-label="Days for each exposure"

@@ -434,6 +434,9 @@ async def test_scheduling_gives_each_day_its_own_exposure_with_the_set_up_answer
     assert len(rows) == 2
     assert all(e.status == "committed" and e.scheduled_time_bucket == "evening" for e in rows)
     assert all(e.prediction == "They'll stare" and e.confidence_level == "high" for e in rows)
+    # The clinician's list sends the time of day back, so the schedule screen shows what was saved.
+    listed = (await api.get(f"/patients/{f['child'].id}/experiments")).json()
+    assert {e["scheduled_time_bucket"] for e in listed if e["status"] == "committed"} == {"evening"}
 
 
 async def test_scheduling_again_replaces_the_days_and_any_time_has_no_time_of_day(api, db):

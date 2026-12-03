@@ -272,6 +272,7 @@ async def get_experiments_for_patient(
             "avoidance_behavior_id": exp.avoidance_behavior_id,
             "status": exp.status,
             "scheduled_date": exp.scheduled_date,
+            "scheduled_time_bucket": exp.scheduled_time_bucket,
             "completed_date": exp.completed_date,
             "too_hard_at": exp.too_hard_at,
             "too_hard_reason": exp.too_hard_reason,
