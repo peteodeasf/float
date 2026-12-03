@@ -54,7 +54,28 @@ describe("a tool's or strategy's Library link", () => {
   it('is in the edit view, and keeps the page name when the line is reworded', async () => {
     edit(tool({}))
     await screen.findByRole('link', { name: 'The worry hill' })
+    // The wording reads as text; a click opens the box (Peter, 2026-12-03).
+    fireEvent.click(screen.getByRole('button', { name: /^Wording on this plan/ }))
     fireEvent.change(screen.getByLabelText('Wording on this plan'), { target: { value: 'Draw the hill' } })
     await waitFor(() => expect(screen.getByRole('link', { name: 'The worry hill' })).toHaveAttribute('href', '/education/tools/hill'))
+  })
+})
+
+describe('the plan editor, kept short (Peter, 2026-12-03)', () => {
+  it('shows a note as one line, and "+ Note" only where there is none', async () => {
+    edit(tool({ id: 'a', note: 'Use it before school' }), tool({ id: 'b', tool_id: 'mottos', label: 'Mottos' }))
+    expect(await screen.findByText('Note: Use it before school')).toBeVisible()
+    expect(screen.getAllByRole('button', { name: '+ Note' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '+ Note' }))
+    expect(screen.getByLabelText('Note for the patient')).toHaveValue('')
+  })
+
+  it('adds a tool from one button: the Library pages, then a page\'s examples', async () => {
+    edit()
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add a tool or strategy' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Mottos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add Wait and see' }))
+    expect(await screen.findByRole('button', { name: /^Wording on this plan: Wait and see/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: '+ Add a tool or strategy' })).toBeVisible()
   })
 })

@@ -67,13 +67,13 @@ export function clampDtInput(raw: string): string {
 }
 
 
-export function DTBadge({ value, max }: { value: number | null | undefined; max?: number | null }) {
+export function DTBadge({ value, max, label }: { value: number | null | undefined; max?: number | null; label?: string }) {
   if (value == null) return null
   const v = Number(value)
   const hasRange = max != null && Number(max) > v
   const hi = hasRange ? Number(max) : v
   const color = hi >= 7 ? 'bg-red-100 text-red-700' : hi >= 4 ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'
-  return <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${color}`}>{hasRange ? `${v}–${hi}` : v}</span>
+  return <span className={`text-xs px-2 py-0.5 rounded-full font-bold whitespace-nowrap ${color}`}>{label ? `${label} ` : ''}{hasRange ? `${v}–${hi}` : v}</span>
 }
 
 // Shared teal section header for the Step-2 Preliminary Report
