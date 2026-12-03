@@ -440,7 +440,7 @@ function LadderRow({
         data-walkthrough="set-it-up"
         data-todo={!waitingOnArrow && !isSetUp}
         title={waitingOnArrow ? 'Do the downward arrow first'
-          : isSetUp ? 'Already set up — view it, edit it, or set up another' : 'Set up an exposure on this one, with them'}
+          : isSetUp ? 'Already set up — view it or change it' : 'Set up an exposure on this one, with them'}
         className={waitingOnArrow ? undefined : 'cursor-pointer'}
         // Fixed width so every row's score sits in the same column, under the Fear Level heading.
         style={pill(waitingOnArrow ? 'waiting' : isSetUp ? 'done' : 'next', '64px')}>
@@ -486,7 +486,6 @@ function LadderRow({
       {settingUp && (
         <SessionSetupSheet
           rung={rung}
-          situationName={sit}
           existing={experiment}
           onClose={() => setSettingUp(false)}
           onSaved={() => setSettingUp(false)}

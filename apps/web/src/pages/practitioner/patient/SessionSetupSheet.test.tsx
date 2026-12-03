@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const api = vi.hoisted(() => ({ setUpInSession: vi.fn() }))
@@ -29,7 +29,7 @@ function open(props: Partial<Parameters<typeof SessionSetupSheet>[0]> = {}) {
   const onSaved = vi.fn()
   render(
     <QueryClientProvider client={qc}>
-      <SessionSetupSheet rung={RUNG} situationName="Eye contact in the hall"
+      <SessionSetupSheet rung={RUNG}
         onClose={onClose} onSaved={onSaved} {...props} />
     </QueryClientProvider>,
   )
@@ -49,9 +49,11 @@ describe("the clinician's Set it up", () => {
     for (const q of ['What are you most worried will happen?', 'How will you know if this happens?',
       'How strongly do you believe your prediction is correct?', 'What will your Fear Level be?',
       'Which safety or avoidance behaviors or rituals might you want to do?',
-      'How confident do you feel that you can do the exposure without doing them?', 'When will you do it?']) {
+      'How confident do you feel that you can do the exposure without doing them?']) {
       expect(screen.getByText(q)).toBeInTheDocument()
     }
+    // Days are picked on the action plan now (Peter, 2026-12-03). docs/plans/action-plan-scheduling.md
+    expect(screen.queryByText('When will you do it?')).not.toBeInTheDocument()
   })
 
   it("offers the situation's safety and avoidance behaviors, not its rungs, and saves the ones picked", async () => {
@@ -70,11 +72,10 @@ describe("the clinician's Set it up", () => {
     expect(JSON.parse(sent.tempting_behaviors)).toEqual({ safety: ['Looks at the floor', 'Keeps headphones in'] })
   })
 
-  it("starts from the arrow's fear and the step's own Fear Level, with the day left for home", () => {
+  it("starts from the arrow's fear and the step's own Fear Level", () => {
     open()
     expect(screen.getByLabelText('What are you most worried will happen?')).toHaveValue(FEAR)
     expect(screen.getByRole('button', { name: 'Fear Level 6' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'They pick the day at home' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('saves with no day, so the child picks it at home', async () => {
@@ -90,28 +91,20 @@ describe("the clinician's Set it up", () => {
     })
   })
 
-  it('picks several days, which need a time of day too, and sends each one', async () => {
+  // A reminder, not a stop (Peter, 2026-12-03). docs/plans/action-plan-scheduling.md
+  it('reminds that High is recommended at Low or Medium, and still saves', async () => {
     const { onSaved } = open()
     click('High')
-    click('Pick days')
-    expect(save()).toBeDisabled()
-    const days = within(screen.getByRole('group', { name: 'Days' })).getAllByRole('button')
-    expect(days).toHaveLength(14)
-    fireEvent.click(days[3])
-    fireEvent.click(days[1])
-    expect(save()).toBeDisabled()
-    click('Evening')
-    expect(screen.getByText('2 days, each in the evening. Each day is its own exposure.')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    click('Medium')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Confidence is Medium. We recommend that it is High. Think about adjusting the exposure to make it more doable.')
+    click('Low')
+    expect(screen.getByRole('status')).toHaveTextContent('Confidence is Low.')
+    expect(save()).toBeEnabled()
     click('Save')
-
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalled())
-    const sent = api.setUpInSession.mock.calls[0][1]
-    expect(sent.scheduled_time_bucket).toBe('evening')
-    expect(sent.scheduled_dates).toHaveLength(2)
-    const [first, second] = sent.scheduled_dates.map((d: string) => new Date(d))
-    expect(first.getHours()).toBe(19)
-    expect(Math.round((second.getTime() - first.getTime()) / 86400000)).toBe(2)
-    expect(sent.confidence_level).toBe('high')
+    expect(api.setUpInSession.mock.calls[0][1].confidence_level).toBe('low')
   })
 
   it('says so when the save fails, and stays open', async () => {

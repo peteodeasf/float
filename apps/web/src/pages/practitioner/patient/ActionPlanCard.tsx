@@ -12,14 +12,15 @@ import {
   type ActionPlan, type ActionPlanItem, type ItemIn, type PlanIn, type Recording,
 } from '../../../api/action_plans'
 import {
-  getPatientExperiments, getPlanRungs, getTreatmentPlan, getTriggers,
-  type AvoidanceBehavior, type PlannedExperiment,
+  getPatientExperiments, getPlanRungs, getTreatmentPlan,
+  type AvoidanceBehavior,
 } from '../../../api/treatment'
 import { listAccommodations } from '../../../api/accommodations'
 import { listTools, type ToolPage } from '../../../api/tools'
 import { btn, iconBtn, menuItem, menuPanel } from '../../../components/ui/buttons'
 import { ANSWERS, answerInfo, type AccommodationAnswer } from '../../../lib/accommodationAnswers'
-import { SessionSetupSheet } from './SessionSetupSheet'
+import { SetupAndSchedule } from './SetupAndSchedule'
+import { localDay, pendingOn, setUpOn } from '../../../lib/planProgress'
 import { RecordExposureSheet } from './RecordExposureSheet'
 import { card, range } from './actionPlanCardStyle'
 
@@ -47,7 +48,7 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { m
 const weekday = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const errText = (e: unknown) => (e as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail ?? "That didn't save. Try again."
 
-const CANNOT_SHARE = 'Every line needs text, and every exposure a High set-up'
+const CANNOT_SHARE = 'Every line needs text, and every exposure has to be set up'
 
 /** A line with nothing written on it yet. */
 const isBlank = (i: ItemIn) =>
@@ -145,7 +146,7 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
   // A draft is not shared yet: nothing on it can be ticked, recorded or noted.
   const draft = plan.state === 'draft'
   const { data: experiments = [] } = useQuery({ queryKey: ['experiments', patientId], queryFn: () => getPatientExperiments(patientId), enabled: draft })
-  const unready = draft ? plan.items.filter(i => i.kind === 'exposure' && i.avoidance_behavior_id && readinessOf(i.avoidance_behavior_id, experiments).tone !== 'ready') : []
+  const unready = draft ? plan.items.filter(i => i.kind === 'exposure' && i.avoidance_behavior_id && !setUpOn(i.avoidance_behavior_id, experiments)) : []
 
   // The same check the server makes when sharing (_share in action_plan_service.py).
   const missing = (i: ActionPlanItem) => isBlank(i)
@@ -158,7 +159,6 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
         {wordsOf(i) || 'Blank line'}
         {i.kind === 'reward' && i.reward_for && <span style={{ fontWeight: 400, color: 'var(--float-text-secondary)' }}> · for {i.reward_for}</span>}
       </span>
-      {unready.includes(i) && i.avoidance_behavior_id && <span style={pill(readinessOf(i.avoidance_behavior_id, experiments).tone)}>{readinessOf(i.avoidance_behavior_id, experiments).label}</span>}
     </div>
   )
 
@@ -281,7 +281,7 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
         {draft && (
           <p style={{ margin: 0, fontSize: 12, color: 'var(--float-text-secondary)' }}>
             {plan.items.length === 0 ? 'Nothing on it yet. ' : ''}{childName}'s family can't see this yet.
-            {unready.length > 0 && ' To share it, set up each exposure with High confidence.'}
+            {unready.length > 0 && ' To share it, set up each exposure.'}
           </p>
         )}
         {!!shareError && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--float-danger)' }}>{errText(shareError)}</p>}
@@ -320,33 +320,14 @@ function draftsFrom(plan: ActionPlan | null): Draft[] {
   }))
 }
 
-type Readiness = { tone: 'ready' | 'warn' | 'none'; label: string; experiment: PlannedExperiment | null }
-
-/** Ready = set up (not yet done) with High confidence. Peter, 2026-11-27. */
-function readinessOf(rungId: string, experiments: PlannedExperiment[]): Readiness {
-  const pending = experiments.filter(e => e.avoidance_behavior_id === rungId && (e.status === 'planned' || e.status === 'committed'))
-  const high = pending.find(e => e.confidence_level === 'high')
-  if (high) return { tone: 'ready', label: 'Ready', experiment: high }
-  const set = pending[0]
-  if (set?.confidence_level) {
-    const c = set.confidence_level
-    return { tone: 'warn', label: `${c.charAt(0).toUpperCase()}${c.slice(1)} confidence`, experiment: set }
-  }
-  return { tone: 'none', label: 'Not ready', experiment: set ?? null }
-}
-
-function AddExposure({ patientId, onAdd, onClose, usedRungIds, draft }: {
+/** Every rung not on the plan yet, easiest first, each with Add. An exposure is set up afterward,
+ *  with Set up and schedule (Peter, 2026-12-03). */
+function AddExposure({ patientId, onAdd, onClose, usedRungIds }: {
   patientId: string; onAdd: (rung: AvoidanceBehavior) => void; onClose: () => void; usedRungIds: Set<string>
-  /** A draft takes any step; sharing checks the set-up. */
-  draft: boolean
 }) {
-  const qc = useQueryClient()
   const { data: tp } = useQuery({ queryKey: ['plan', patientId], queryFn: () => getTreatmentPlan(patientId) })
   const planId = tp?.id
   const { data: rungs = [] } = useQuery({ queryKey: ['plan-rungs', planId], queryFn: () => getPlanRungs(planId!), enabled: !!planId })
-  const { data: triggers = [] } = useQuery({ queryKey: ['triggers', planId], queryFn: () => getTriggers(planId!), enabled: !!planId })
-  const { data: experiments = [] } = useQuery({ queryKey: ['experiments', patientId], queryFn: () => getPatientExperiments(patientId) })
-  const [settingUp, setSettingUp] = useState<{ rung: AvoidanceBehavior; existing: PlannedExperiment | null } | null>(null)
   const steps = rungs.filter(r => !usedRungIds.has(r.id))
     .sort((a, b) => (a.distress_thermometer_when_refraining ?? 99) - (b.distress_thermometer_when_refraining ?? 99))
 
@@ -356,41 +337,15 @@ function AddExposure({ patientId, onAdd, onClose, usedRungIds, draft }: {
         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--float-primary)' }}>Add an exposure</span>
         <button onClick={onClose} style={{ ...btn('quiet', 'sm'), marginLeft: 'auto' }}>Cancel</button>
       </div>
-      {rungs.length === 0 && <p style={hint}>The ladder has no steps yet.</p>}
-      {rungs.length > 0 && steps.length === 0 && <p style={hint}>Every step on the ladder is already on the plan.</p>}
-      {steps.map(r => {
-        const ready = readinessOf(r.id, experiments)
-        return (
-          <div key={r.id} style={{ border: '1px solid var(--float-border)', borderRadius: 10, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span title="Fear Level" style={{ width: 28, textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--float-text)' }}>{r.distress_thermometer_when_refraining ?? '–'}</span>
-            <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: 'var(--float-text)' }}>{r.name}</span>
-            <span style={pill(ready.tone)}>{ready.label}</span>
-            {ready.tone === 'ready'
-              ? <button onClick={() => onAdd(r)} style={btn('primary', 'sm')}>Add</button>
-              : <>
-                  <button onClick={() => setSettingUp({ rung: r, existing: ready.experiment })} style={btn('secondary', 'sm')}>
-                    {ready.tone === 'warn' ? 'Edit' : 'Set it up'}
-                  </button>
-                  {draft && <button onClick={() => onAdd(r)} style={btn('secondary', 'sm')}>Add to draft</button>}
-                </>}
-          </div>
-        )
-      })}
-      {settingUp && (
-        <SessionSetupSheet
-          rung={settingUp.rung}
-          situationName={triggers.find(t => t.id === settingUp.rung.trigger_situation_id)?.name ?? null}
-          existing={settingUp.existing}
-          onClose={() => setSettingUp(null)}
-          onSaved={saved => {
-            const rung = settingUp.rung
-            setSettingUp(null)
-            qc.invalidateQueries({ queryKey: ['experiments', patientId] })
-            // Saved with High confidence: it goes on the plan. Otherwise it stays off, showing its level.
-            if (saved?.confidence_level === 'high') onAdd(rung)
-          }}
-        />
-      )}
+      {rungs.length === 0 && <p style={hint}>The ladder has no rungs yet.</p>}
+      {rungs.length > 0 && steps.length === 0 && <p style={hint}>Every rung on the ladder is already on the plan.</p>}
+      {steps.map(r => (
+        <div key={r.id} style={{ border: '1px solid var(--float-border)', borderRadius: 10, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span title="Fear Level" style={{ width: 28, textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--float-text)' }}>{r.distress_thermometer_when_refraining ?? '–'}</span>
+          <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: 'var(--float-text)' }}>{r.name}</span>
+          <button onClick={() => onAdd(r)} style={btn('primary', 'sm')}>Add</button>
+        </div>
+      ))}
     </div>
   )
 }
@@ -458,8 +413,13 @@ function Section({ label, aside, children, first }: { label: string; aside: stri
 }
 
 /** A named group in a section: its title, its lines, then the controls that add to it. */
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}><span style={groupTitle}>{label}</span>{children}</div>
+function Group({ label, status, children }: { label: string; status?: ReactNode; children: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={groupTitle}>{label}</span>{status}</div>
+      {children}
+    </div>
+  )
 }
 
 /** The lines in a group, or nothing when there are none, so an empty group has no extra gap. */
@@ -467,19 +427,15 @@ function Lines({ children }: { children: ReactNode[] }) {
   return children.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{children}</div> : null
 }
 
-function isoDay(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 export function PlanEditor({ patientId, childName, plan, saving, error, onSave, onCancel }: {
   patientId: string; childName: string; plan: ActionPlan | null; saving: boolean; error: unknown
   onSave: (body: PlanIn) => void; onCancel: () => void
 }) {
-  // A new plan or a draft saves as a draft or is shared; a shared plan just saves.
+  // A new plan or a draft saves as a draft; it is shared from its card. A shared plan just saves.
   const isDraft = !plan || plan.state === 'draft'
   const qc = useQueryClient()
-  const [startsOn, setStartsOn] = useState(() => plan?.starts_on ?? isoDay(new Date()))
-  const [endsOn, setEndsOn] = useState(() => plan?.ends_on ?? isoDay(new Date(Date.now() + 7 * 86400000)))
+  const [startsOn, setStartsOn] = useState(() => plan?.starts_on ?? localDay(new Date()))
+  const [endsOn, setEndsOn] = useState(() => plan?.ends_on ?? localDay(new Date(Date.now() + 7 * 86400000)))
   const [items, setItems] = useState<Draft[]>(() => draftsFrom(plan))
   const [addingExposure, setAddingExposure] = useState(false)
   const [instruction, setInstruction] = useState('')
@@ -487,10 +443,8 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
   const { data: tp } = useQuery({ queryKey: ['plan', patientId], queryFn: () => getTreatmentPlan(patientId) })
   const { data: accommodations = [] } = useQuery({ queryKey: ['accommodations', tp?.id], queryFn: () => listAccommodations(tp!.id), enabled: !!tp?.id })
   const { data: tools = [] } = useQuery({ queryKey: ['tools'], queryFn: listTools })
-  const { data: experiments = [] } = useQuery({ queryKey: ['experiments', patientId], queryFn: () => getPatientExperiments(patientId), enabled: isDraft })
-  const { data: rungs = [] } = useQuery({ queryKey: ['plan-rungs', tp?.id], queryFn: () => getPlanRungs(tp!.id), enabled: isDraft && !!tp?.id })
-  const { data: triggers = [] } = useQuery({ queryKey: ['triggers', tp?.id], queryFn: () => getTriggers(tp!.id), enabled: isDraft && !!tp?.id })
-  const [settingUp, setSettingUp] = useState<{ rung: AvoidanceBehavior; existing: PlannedExperiment | null } | null>(null)
+  const { data: experiments = [] } = useQuery({ queryKey: ['experiments', patientId], queryFn: () => getPatientExperiments(patientId) })
+  const [settingUp, setSettingUp] = useState(false)
 
   const add = (d: Draft) => setItems(prev => [...prev, d])
   const patch = (k: string, p: Partial<Draft>) => setItems(prev => prev.map(i => (i.key === k ? { ...i, ...p } : i)))
@@ -502,15 +456,21 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
   const accChoices = accommodations.filter(a => !items.some(i => i.accommodation_behavior_id === a.id))
   const badDates = endsOn < startsOn
   const emptyText = items.some(isBlank)
-  // On a draft, the exposures not yet set up with High confidence: they block sharing.
-  const readiness = (d: Draft) => (isDraft && d.kind === 'exposure' && d.avoidance_behavior_id ? readinessOf(d.avoidance_behavior_id, experiments) : null)
-  const unready = items.some(d => { const r = readiness(d); return r !== null && r.tone !== 'ready' })
-  const canShare = !saving && items.length > 0 && !badDates && !emptyText && !unready
-  const canSaveDraft = !saving && !badDates
+  const exposures = items.filter(d => d.kind === 'exposure' && !!d.avoidance_behavior_id)
+  const notSetUp = (d: Draft) => !setUpOn(d.avoidance_behavior_id!, experiments)
+  // A draft saves as it is. A shared plan's new exposures must be set up first: the family sees
+  // each save straight away. One the child has done since keeps its place (the server's rule too).
+  const canSave = !saving && !badDates && (isDraft || (items.length > 0 && !emptyText && !exposures.some(d => !d.id && notSetUp(d))))
+  /** "Thu, Sat": the days it is scheduled on, inside the plan. */
+  const daysOf = (rungId: string) => {
+    const days = [...new Set(pendingOn(rungId, experiments).map(e => e.scheduled_date).filter((x): x is string => !!x)
+      .map(x => localDay(x)).filter(x => x >= startsOn && x <= endsOn))].sort()
+    return days.map(x => new Date(`${x}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' })).join(', ')
+  }
 
   const removeX = (d: Draft) => <button aria-label={`Remove ${d.label}`} title="Remove" onClick={() => remove(d.key)} style={removeBtn}>×</button>
   const noteBox = (d: Draft) => (
-    <input aria-label={`Note on ${d.label}`} value={d.note ?? ''} placeholder="Add a note the family will see" style={field}
+    <input aria-label={`Note on ${d.label}`} value={d.note ?? ''} placeholder="Add a note for the patient" style={field}
       onChange={e => patch(d.key, { note: e.target.value })} />
   )
   // Rewording keeps the line's link; an example reworded becomes this plan's own words.
@@ -541,7 +501,10 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
     <div style={{ ...card, overflow: 'hidden' }}>
       <div style={cardHeader}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span className="text-sm font-semibold text-slate-700">{!plan ? 'New action plan' : isDraft ? 'Edit draft' : 'Edit action plan'}</span>
+          <span className="text-sm font-semibold text-slate-700">Action plan</span>
+          {isDraft
+            ? <span style={pill('warn')}>Draft · not shared</span>
+            : <span style={pill('ready')}>{plan.state === 'upcoming' ? 'Starts soon' : 'Current'}</span>}
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--float-text-secondary)' }}>
             From <input type="date" value={startsOn} onChange={e => setStartsOn(e.target.value)} style={{ ...field, padding: '3px 6px' }} />
           </label>
@@ -551,38 +514,24 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={onCancel} style={btn('quiet', 'sm')}>Cancel</button>
-          {isDraft && (
-            <button disabled={!canSaveDraft} onClick={() => onSave({ starts_on: startsOn, ends_on: endsOn, items: body(), draft: true })}
-              style={{ ...btn('secondary', 'sm'), opacity: canSaveDraft ? 1 : 0.45 }}>
-              Save draft
-            </button>
-          )}
-          <button disabled={!canShare} title={isDraft && !canShare ? CANNOT_SHARE : undefined}
-            onClick={() => onSave({ starts_on: startsOn, ends_on: endsOn, items: body(), draft: false })}
-            style={{ ...btn('primary', 'sm'), opacity: canShare ? 1 : 0.45 }}>
-            {saving ? 'Saving…' : isDraft ? 'Save and share' : 'Save'}
+          <button disabled={!canSave} title={!isDraft && !canSave && !saving ? CANNOT_SHARE : undefined}
+            onClick={() => onSave({ starts_on: startsOn, ends_on: endsOn, items: body(), draft: isDraft })}
+            style={{ ...btn('primary', 'sm'), opacity: canSave ? 1 : 0.45 }}>
+            {saving ? 'Saving…' : 'Save'}
           </button>
         </div>
       </div>
 
       <Section label={`${childName}'s work`} aside={`What ${childName} practices this week`} first>
-        <Group label="Exposures">
+        {/* One status for the group and one button below it; nothing beside each exposure (Peter,
+            2026-12-03). docs/plans/action-plan-scheduling.md */}
+        <Group label="Exposures" status={exposures.some(notSetUp) && <span style={pill('none')}>Not set up</span>}>
           <Lines>
-            {of(i => i.kind === 'exposure').map(d => (
+            {of(i => i.kind === 'exposure').map(d => { const days = d.avoidance_behavior_id ? daysOf(d.avoidance_behavior_id) : ''; return (
               <div key={d.key} style={row}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   {wording(d)}
-                  {(() => {
-                    const r = readiness(d)
-                    if (!r || r.tone === 'ready') return null
-                    const rung = rungs.find(x => x.id === d.avoidance_behavior_id)
-                    return <>
-                      <span style={pill(r.tone)}>{r.label}</span>
-                      {rung && <button onClick={() => setSettingUp({ rung, existing: r.experiment })} style={btn('secondary', 'sm')}>
-                        {r.tone === 'warn' ? 'Edit set-up' : 'Set it up'}
-                      </button>}
-                    </>
-                  })()}
+                  {days && <span style={{ fontSize: 12, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap' }}>{days}</span>}
                   {d.fear_level != null && <>
                     <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--float-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Fear Level</span>
                     <span style={{ width: 34, textAlign: 'center', fontSize: 14, fontWeight: 700, border: '1px solid var(--float-border)', borderRadius: 6, padding: '3px 0' }}>{d.fear_level}</span>
@@ -591,12 +540,15 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
                 </div>
                 {noteBox(d)}
               </div>
-            ))}
+            )})}
           </Lines>
           {addingExposure
-            ? <AddExposure patientId={patientId} usedRungIds={usedRungs} draft={isDraft} onClose={() => setAddingExposure(false)}
+            ? <AddExposure patientId={patientId} usedRungIds={usedRungs} onClose={() => setAddingExposure(false)}
                 onAdd={r => { add({ key: newKey(), kind: 'exposure', avoidance_behavior_id: r.id, label: r.name, fear_level: r.distress_thermometer_when_refraining }); setAddingExposure(false) }} />
-            : <button onClick={() => setAddingExposure(true)} style={{ ...btn('secondary', 'sm'), alignSelf: 'flex-start' }}>+ Add an exposure</button>}
+            : <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button onClick={() => setAddingExposure(true)} style={btn('secondary', 'sm')}>+ Add an exposure</button>
+                {exposures.length > 0 && <button onClick={() => setSettingUp(true)} disabled={badDates} style={{ ...btn('secondary', 'sm'), opacity: badDates ? 0.45 : 1 }}>Set up and schedule</button>}
+              </div>}
         </Group>
         <Group label="Tools and strategies">
           <Lines>{of(i => i.kind === 'tool' && !i.parent_only).map(toolRow)}</Lines>
@@ -682,13 +634,9 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
         </div>
       )}
       {settingUp && (
-        <SessionSetupSheet
-          rung={settingUp.rung}
-          situationName={triggers.find(t => t.id === settingUp.rung.trigger_situation_id)?.name ?? null}
-          existing={settingUp.existing}
-          onClose={() => setSettingUp(null)}
-          onSaved={() => { setSettingUp(null); qc.invalidateQueries({ queryKey: ['experiments', patientId] }) }}
-        />
+        <SetupAndSchedule patientId={patientId} childName={childName} startsOn={startsOn} endsOn={endsOn}
+          exposures={exposures.map(d => ({ rungId: d.avoidance_behavior_id!, label: d.label }))}
+          onClose={() => { setSettingUp(false); qc.invalidateQueries({ queryKey: ['experiments', patientId] }) }} />
       )}
     </div>
   )

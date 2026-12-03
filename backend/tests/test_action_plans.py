@@ -86,13 +86,23 @@ async def test_the_family_sees_it_as_soon_as_it_is_saved(api, db):
     assert len((await api.get("/parent/action-plan")).json()["items"]) == 7
 
 
-async def test_an_exposure_needs_a_high_set_up_to_go_on(api, db):
+async def test_an_exposure_needs_a_set_up_to_go_on(api, db):
+    """Set up means answered up to the child's confidence. Until 2026-12-03 it had to be High; Peter
+    made High a recommendation. docs/plans/action-plan-scheduling.md"""
     f = await _family(db)
-    f["setup"].confidence_level = "medium"
+    f["setup"].confidence_level = None
     await db.flush()
     api.sign_in_as(f["clinician"].user)
     r = await api.post(f"/patients/{f['child'].id}/action-plans", json={"items": _lines(f)})
-    assert r.status_code == 422 and "High" in r.text
+    assert r.status_code == 422 and "Set it up first" in r.text
+
+
+async def test_an_exposure_set_up_at_medium_confidence_can_be_shared(api, db):
+    f = await _family(db)
+    f["setup"].confidence_level = "medium"
+    await db.flush()
+    plan = await _create(api, f)
+    assert plan["state"] == "current"
 
 
 async def test_edit_keeps_ticks_on_kept_lines_and_drops_removed_ones(api, db):
@@ -246,7 +256,7 @@ async def test_a_clinician_cannot_record_another_childs_step(api, db):
 
 async def test_a_draft_can_be_empty_or_unfinished_and_the_family_never_sees_it(api, db):
     f = await _family(db)
-    f["setup"].confidence_level = "medium"
+    f["setup"].confidence_level = None
     await db.flush()
     api.sign_in_as(f["clinician"].user)
     r = await api.post(f"/patients/{f['child'].id}/action-plans", json={"items": [], "draft": True})
@@ -254,7 +264,7 @@ async def test_a_draft_can_be_empty_or_unfinished_and_the_family_never_sees_it(a
     plan = r.json()
     assert plan["state"] == "draft"
     unfinished = [
-        {"kind": "exposure", "avoidance_behavior_id": str(f["rung"].id)},  # not set up with High yet
+        {"kind": "exposure", "avoidance_behavior_id": str(f["rung"].id)},  # not set up yet
         {"kind": "reward", "text": ""},
         {"kind": "tool", "text": ""},
     ]
@@ -270,15 +280,15 @@ async def test_a_draft_can_be_empty_or_unfinished_and_the_family_never_sees_it(a
 
 async def test_sharing_a_draft_checks_every_line(api, db):
     f = await _family(db)
-    f["setup"].confidence_level = "medium"
+    f["setup"].confidence_level = None
     await db.flush()
     plan = await _create(api, f, draft=True)
     assert plan["state"] == "draft"
 
     r = await api.post(f"/action-plans/{plan['id']}/share")
-    assert r.status_code == 422 and "High" in r.text and "Eat lunch in the cafeteria on Tuesday" in r.text
+    assert r.status_code == 422 and "Set it up first" in r.text and "Eat lunch in the cafeteria on Tuesday" in r.text
 
-    f["setup"].confidence_level = "high"
+    f["setup"].confidence_level = "low"
     await db.flush()
     r = await api.post(f"/action-plans/{plan['id']}/share")
     assert r.status_code == 200, r.text
@@ -394,3 +404,121 @@ async def test_only_a_clinician_who_may_see_the_child_can_delete_a_plan(api, db)
         assert (await api.delete(f"/action-plans/{plan['id']}")).status_code in (401, 403, 404)
     api.sign_in_as(f["clinician"].user)
     assert len((await api.get(f"/patients/{f['child'].id}/action-plans")).json()) == 1
+
+
+# ── Scheduling every exposure at once (docs/plans/action-plan-scheduling.md) ──
+
+def _day(days: int, hour: int = 12) -> str:
+    d = datetime.now(timezone.utc) + timedelta(days=days)
+    return d.replace(hour=hour, minute=0, second=0, microsecond=0).isoformat()
+
+
+# The plan's days: from yesterday to four weeks out.
+_PLAN = {"starts_at": _day(-1, 0), "ends_at": _day(28, 0)}
+
+
+async def _pending(db, f):
+    return (await db.execute(select(Experiment).where(
+        Experiment.avoidance_behavior_id == f["rung"].id, Experiment.status.in_(("planned", "committed"))
+    ).order_by(Experiment.scheduled_date))).scalars().all()
+
+
+async def test_scheduling_gives_each_day_its_own_exposure_with_the_set_up_answers(api, db):
+    f = await _family(db)
+    api.sign_in_as(f["clinician"].user)
+    r = await api.post(f"/patients/{f['child'].id}/exposures/schedule", json={**_PLAN, "items": [
+        {"avoidance_behavior_id": str(f["rung"].id), "scheduled_dates": [_day(1), _day(3)], "scheduled_time_bucket": "evening"},
+    ]})
+    assert r.status_code == 204, r.text
+    rows = await _pending(db, f)
+    assert len(rows) == 2
+    assert all(e.status == "committed" and e.scheduled_time_bucket == "evening" for e in rows)
+    assert all(e.prediction == "They'll stare" and e.confidence_level == "high" for e in rows)
+    # The clinician's list sends the time of day back, so the schedule screen shows what was saved.
+    listed = (await api.get(f"/patients/{f['child'].id}/experiments")).json()
+    assert {e["scheduled_time_bucket"] for e in listed if e["status"] == "committed"} == {"evening"}
+
+
+async def test_scheduling_again_replaces_the_days_and_any_time_has_no_time_of_day(api, db):
+    f = await _family(db)
+    api.sign_in_as(f["clinician"].user)
+    url = f"/patients/{f['child'].id}/exposures/schedule"
+    rung = str(f["rung"].id)
+    await api.post(url, json={**_PLAN, "items": [{"avoidance_behavior_id": rung, "scheduled_dates": [_day(1), _day(2), _day(3)], "scheduled_time_bucket": "morning"}]})
+    r = await api.post(url, json={**_PLAN, "items": [{"avoidance_behavior_id": rung, "scheduled_dates": [_day(4)]}]})
+    assert r.status_code == 204, r.text
+    rows = await _pending(db, f)
+    assert len(rows) == 1
+    assert rows[0].status == "committed" and rows[0].scheduled_time_bucket is None
+
+
+async def test_no_days_leaves_one_exposure_for_the_child_to_pick_a_day(api, db):
+    f = await _family(db)
+    api.sign_in_as(f["clinician"].user)
+    url = f"/patients/{f['child'].id}/exposures/schedule"
+    rung = str(f["rung"].id)
+    await api.post(url, json={**_PLAN, "items": [{"avoidance_behavior_id": rung, "scheduled_dates": [_day(1), _day(2)], "scheduled_time_bucket": "morning"}]})
+    r = await api.post(url, json={**_PLAN, "items": [{"avoidance_behavior_id": rung, "scheduled_dates": []}]})
+    assert r.status_code == 204, r.text
+    rows = await _pending(db, f)
+    assert len(rows) == 1 and rows[0].status == "planned" and rows[0].scheduled_date is None
+
+
+async def test_exposures_outside_the_plan_are_left_alone(api, db):
+    # A missed exposure from an earlier plan keeps its day, so that plan's progress still shows it.
+    f = await _family(db)
+    f["setup"].scheduled_date = datetime.now(timezone.utc) - timedelta(days=10)
+    f["setup"].scheduled_time_bucket = "morning"
+    f["setup"].status = "committed"
+    await db.flush()
+    api.sign_in_as(f["clinician"].user)
+    r = await api.post(f"/patients/{f['child'].id}/exposures/schedule", json={**_PLAN, "items": [
+        {"avoidance_behavior_id": str(f["rung"].id), "scheduled_dates": [_day(2)]}]})
+    assert r.status_code == 204, r.text
+    rows = await _pending(db, f)
+    assert len(rows) == 2
+    assert rows[0].id == f["setup"].id and rows[0].scheduled_time_bucket == "morning"
+    assert rows[1].prediction == "They'll stare" and rows[1].status == "committed"
+
+
+async def test_a_rung_not_set_up_cannot_be_scheduled(api, db):
+    f = await _family(db)
+    f["setup"].confidence_level = None
+    await db.flush()
+    api.sign_in_as(f["clinician"].user)
+    r = await api.post(f"/patients/{f['child'].id}/exposures/schedule", json={**_PLAN, "items": [
+        {"avoidance_behavior_id": str(f["rung"].id), "scheduled_dates": [_day(1)]}]})
+    assert r.status_code == 422 and "Set it up first" in r.text
+
+
+async def test_a_rung_can_only_be_sent_once(api, db):
+    f = await _family(db)
+    api.sign_in_as(f["clinician"].user)
+    one = {"avoidance_behavior_id": str(f["rung"].id), "scheduled_dates": [_day(1)]}
+    r = await api.post(f"/patients/{f['child'].id}/exposures/schedule", json={**_PLAN, "items": [one, one]})
+    assert r.status_code == 422 and "Each rung once" in r.text
+    assert len(await _pending(db, f)) == 1
+
+
+async def test_another_childs_rung_cannot_be_scheduled(api, db):
+    f = await _family(db)
+    other = await _family(db)
+    api.sign_in_as(f["clinician"].user)
+    r = await api.post(f"/patients/{f['child'].id}/exposures/schedule", json={**_PLAN, "items": [
+        {"avoidance_behavior_id": str(other["rung"].id), "scheduled_dates": [_day(1)]}]})
+    assert r.status_code == 404
+    assert len(await _pending(db, other)) == 1 and (await _pending(db, other))[0].scheduled_date is None
+
+
+async def test_only_a_clinician_who_may_see_the_child_can_schedule(api, db):
+    f = await _family(db)
+    stranger = await make_practitioner(db, f["org"])
+    api.sign_in_as(stranger.user)
+    r = await api.post(f"/patients/{f['child'].id}/exposures/schedule", json={**_PLAN, "items": [
+        {"avoidance_behavior_id": str(f["rung"].id), "scheduled_dates": [_day(1)]}]})
+    assert r.status_code in (403, 404)
+    api.sign_in_as(f["child"].user)
+    r = await api.post(f"/patients/{f['child'].id}/exposures/schedule", json={**_PLAN, "items": [
+        {"avoidance_behavior_id": str(f["rung"].id), "scheduled_dates": [_day(1)]}]})
+    assert r.status_code in (401, 403, 404)
+    assert (await _pending(db, f))[0].scheduled_date is None

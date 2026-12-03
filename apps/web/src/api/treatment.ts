@@ -388,6 +388,8 @@ export interface PlannedExperiment {
   avoidance_behavior_id: string | null
   status: string
   scheduled_date: string | null
+  /** morning, afternoon or evening; empty for any time. */
+  scheduled_time_bucket?: string | null
   completed_date: string | null
   /** The child found it too hard: when, and their reason if they gave one. */
   too_hard_at?: string | null
@@ -431,9 +433,9 @@ export const planExperimentForBehavior = async (
   return response.data
 }
 
-/** The child's answers, typed by the clinician in session. Each day in `scheduled_dates` is its
- *  own exposure, at one time of day, ready on the child's ladder; with no day, the child picks when
- *  at home. docs/plans/action-plan-centred-treatment.md */
+/** The child's answers, typed by the clinician in session. The clinician app no longer sends days
+ *  here: they are picked on the action plan (scheduleExposures). Saving a rung already set up changes
+ *  its answers. docs/plans/action-plan-scheduling.md */
 export interface SessionSetupData {
   prediction: string
   how_will_i_know?: string
@@ -442,8 +444,6 @@ export interface SessionSetupData {
   /** {"safety": [...]}, written by lib/temptingBehaviors.ts */
   tempting_behaviors?: string
   confidence_level: 'low' | 'medium' | 'high'
-  scheduled_dates?: string[]
-  scheduled_time_bucket?: 'morning' | 'afternoon' | 'evening'
 }
 
 export const setUpInSession = async (
@@ -452,6 +452,22 @@ export const setUpInSession = async (
 ): Promise<PlannedExperiment> => {
   const response = await apiClient.post(`/behaviors/${behaviorId}/session-setup`, data)
   return response.data
+}
+
+/** Every exposure on an action plan scheduled at once (Peter, 2026-12-03). Each rung's exposures not
+ *  started yet become exactly these days. No days: no day, for the child to pick at home. No time of
+ *  day: any time. docs/plans/action-plan-scheduling.md */
+export interface ExposureScheduleItem {
+  avoidance_behavior_id: string
+  scheduled_dates: string[]
+  scheduled_time_bucket?: 'morning' | 'afternoon' | 'evening' | null
+}
+
+/** startsAt and endsAt bound the plan's days; exposures on other days are left alone. */
+export const scheduleExposures = async (
+  patientId: string, items: ExposureScheduleItem[], startsAt: string, endsAt: string,
+): Promise<void> => {
+  await apiClient.post(`/patients/${patientId}/exposures/schedule`, { items, starts_at: startsAt, ends_at: endsAt })
 }
 
 // ── The ladder, flat ──

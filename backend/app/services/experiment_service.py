@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 
 from app.core.teen_testing import back_date
 from app.models.experiment import Experiment
+from app.services.action_plan_service import PENDING_EXPERIMENT, check_on_ladder
 from app.models.message import Message
 from app.models.patient import PatientProfile, PractitionerProfile
 from app.models.user import User
@@ -79,6 +80,13 @@ async def plan_experiment_for_behavior(
     return experiment
 
 
+# The set-up answers. Scheduling copies these onto each extra day, so a new answer goes here.
+ANSWER_FIELDS = (
+    "prediction", "how_will_i_know", "bip_before", "distress_thermometer_expected",
+    "tempting_behaviors", "confidence_level",
+)
+
+
 async def save_session_setup(
     db: AsyncSession,
     behavior,
@@ -96,6 +104,20 @@ async def save_session_setup(
     dates = list(data.scheduled_dates or ([data.scheduled_date] if data.scheduled_date else []))
     if data.scheduled_time_bucket is None:
         dates = []
+    answers = {k: getattr(data, k) for k in ANSWER_FIELDS}
+    answers["how_will_i_know"] = (data.how_will_i_know or "").strip() or None
+    # Days are picked on the action plan now, not here (Peter, 2026-12-03). With no day sent, an
+    # exposure already set up on this rung gets the new answers, on every one of its days, instead
+    # of a second copy. docs/plans/action-plan-scheduling.md
+    if not dates:
+        pending = await _pending_on(db, behavior.id, patient_id)
+        if pending:
+            for experiment in pending:
+                for k, v in answers.items():
+                    setattr(experiment, k, v)
+            await db.commit()
+            await db.refresh(pending[0])
+            return pending[0]
     created = []
     for when in sorted(dates) or [None]:
         experiment = Experiment(
@@ -107,18 +129,67 @@ async def save_session_setup(
             scheduled_date=when,
             scheduled_time_bucket=data.scheduled_time_bucket if when else None,
             plan_description=behavior.name,
-            prediction=data.prediction,
-            how_will_i_know=(data.how_will_i_know or "").strip() or None,
-            bip_before=data.bip_before,
-            distress_thermometer_expected=data.distress_thermometer_expected,
-            tempting_behaviors=data.tempting_behaviors,
-            confidence_level=data.confidence_level,
+            **answers,
         )
         db.add(experiment)
         created.append(experiment)
     await db.commit()
     await db.refresh(created[0])
     return created[0]
+
+
+
+
+async def _pending_on(db: AsyncSession, behavior_id: uuid.UUID, patient_id: uuid.UUID) -> list[Experiment]:
+    """The exposures on this rung the child has not started yet, newest first."""
+    return list((await db.execute(
+        select(Experiment).where(
+            Experiment.avoidance_behavior_id == behavior_id,
+            Experiment.patient_id == patient_id,
+            Experiment.status.in_(PENDING_EXPERIMENT),
+        ).order_by(Experiment.created_at.desc())
+    )).scalars().all())
+
+
+async def schedule_exposures(db: AsyncSession, patient_id: uuid.UUID, items: list,
+                             starts_at: datetime, ends_at: datetime) -> None:
+    """Schedule several rungs at once, from the action plan (Peter, 2026-12-03).
+
+    Each rung must already be set up. Its exposures not yet started that have no day, or a day
+    inside the plan, become exactly the days given: one exposure per day, each with the set-up's
+    answers, at the time of day if one is given (none means any time). Exposures on days outside the
+    plan are left alone, so an earlier plan keeps its missed ones. No days leaves one exposure with
+    no day, for the child to pick at home, unless the rung has one outside the plan. Every rung must
+    be on this child's own ladder, or nothing is changed (404).
+    docs/plans/action-plan-scheduling.md
+    """
+    await check_on_ladder(db, patient_id, {i.avoidance_behavior_id for i in items})
+    for item in items:
+        pending = await _pending_on(db, item.avoidance_behavior_id, patient_id)
+        model = next((e for e in pending if e.confidence_level), None)
+        if model is None:
+            raise HTTPException(status_code=422, detail="Set it up first")
+        days = sorted(set(item.scheduled_dates))
+        rows = [e for e in pending if e.scheduled_date is None or starts_at <= e.scheduled_date < ends_at]
+        targets = days or ([None] if len(rows) == len(pending) else [])
+        for i, when in enumerate(targets):
+            if i < len(rows):
+                e = rows[i]
+            else:
+                e = Experiment(
+                    avoidance_behavior_id=model.avoidance_behavior_id, patient_id=patient_id,
+                    organization_id=model.organization_id, plan_description=model.plan_description,
+                )
+                db.add(e)
+            for k in ANSWER_FIELDS:
+                setattr(e, k, getattr(model, k))
+            e.scheduled_date = when
+            e.scheduled_time_bucket = item.scheduled_time_bucket if when else None
+            e.status = "committed" if when else "planned"
+            e.committed_at = (e.committed_at or datetime.now(timezone.utc)) if when else None
+        for e in rows[len(targets):]:
+            await db.delete(e)
+    await db.commit()
 
 
 async def get_experiment(
@@ -201,6 +272,7 @@ async def get_experiments_for_patient(
             "avoidance_behavior_id": exp.avoidance_behavior_id,
             "status": exp.status,
             "scheduled_date": exp.scheduled_date,
+            "scheduled_time_bucket": exp.scheduled_time_bucket,
             "completed_date": exp.completed_date,
             "too_hard_at": exp.too_hard_at,
             "too_hard_reason": exp.too_hard_reason,

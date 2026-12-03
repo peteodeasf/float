@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Literal, Optional
 from datetime import datetime
 import uuid
@@ -47,6 +47,30 @@ class ExperimentSessionSetup(BaseModel):
     scheduled_date: Optional[datetime] = None
     scheduled_dates: Optional[list[datetime]] = Field(default=None, max_length=31)
     scheduled_time_bucket: Optional[Literal['morning', 'afternoon', 'evening']] = None
+
+
+class ExposureScheduleItem(BaseModel):
+    """One rung's days. No days: no day, for the child to pick at home. No time of day: any time."""
+    avoidance_behavior_id: uuid.UUID
+    scheduled_dates: list[datetime] = Field(default_factory=list, max_length=31)
+    scheduled_time_bucket: Optional[Literal['morning', 'afternoon', 'evening']] = None
+
+
+class ExposureSchedule(BaseModel):
+    """Every exposure on an action plan scheduled at once (Peter, 2026-12-03).
+    docs/plans/action-plan-scheduling.md"""
+    items: list[ExposureScheduleItem] = Field(min_length=1, max_length=50)
+    # The plan's days, as instants: the start of its first day and the end of its last, in the
+    # clinician's time. Only exposures with no day or a day in here are changed.
+    starts_at: datetime
+    ends_at: datetime
+
+    @field_validator("items")
+    @classmethod
+    def each_rung_once(cls, items: list[ExposureScheduleItem]) -> list[ExposureScheduleItem]:
+        if len({i.avoidance_behavior_id for i in items}) != len(items):
+            raise ValueError("Each rung once")
+        return items
 
 
 class ExperimentAfterState(BaseModel):

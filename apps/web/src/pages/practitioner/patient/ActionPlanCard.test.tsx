@@ -59,14 +59,21 @@ describe("a draft's Share with family button", () => {
     expect(show(exposure)).toBeDisabled()
   })
 
-  it('is off while an exposure has less than High confidence', async () => {
-    db.experiments = [setUp('medium')]
+  it('is off while an exposure is answered only part way, with no confidence yet', async () => {
+    db.experiments = [{ ...setUp('high'), confidence_level: null }]
     const button = show(exposure)
-    await screen.findByText('Medium confidence')
+    await screen.findByText(/To share it, set up each exposure/)
     expect(button).toBeDisabled()
   })
 
-  it('turns on once every exposure has High confidence', async () => {
+  // High is recommended, not required (Peter, 2026-12-03). docs/plans/action-plan-scheduling.md
+  it('turns on once an exposure is set up, at Medium confidence too', async () => {
+    db.experiments = [setUp('medium')]
+    const button = show(exposure)
+    await waitFor(() => expect(button).toBeEnabled())
+  })
+
+  it('turns on once every exposure is set up', async () => {
     db.experiments = [setUp('high')]
     const button = show(exposure)
     await waitFor(() => expect(button).toBeEnabled())

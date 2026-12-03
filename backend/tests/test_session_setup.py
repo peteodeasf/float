@@ -175,3 +175,21 @@ async def test_a_child_cannot_record_an_outcome_on_another_childs_exposure(api, 
     await db.refresh(exp)
     assert exp.what_happened != "tampered"
     assert r.status_code == 404
+
+
+async def test_setting_up_again_updates_the_answers_instead_of_adding_a_copy(api, db):
+    """Days are picked on the action plan now, so a second set-up is a change, not another exposure.
+    docs/plans/action-plan-scheduling.md"""
+    _, _, step, clinician = await _setup(db)
+    api.sign_in_as(clinician.user)
+    first = (await api.post(f"/behaviors/{step.id}/session-setup", json={
+        **ANSWERS, "scheduled_dates": [_in(1), _in(2)], "scheduled_time_bucket": "morning"})).json()
+    r = await api.post(f"/behaviors/{step.id}/session-setup", json={**ANSWERS, "confidence_level": "high", "bip_before": 40})
+    assert r.status_code == 201, r.text
+
+    from sqlalchemy import select
+    rows = (await db.execute(select(Experiment).where(Experiment.avoidance_behavior_id == step.id))).scalars().all()
+    assert len(rows) == 2
+    assert all(e.confidence_level == "high" and e.bip_before == 40 for e in rows)
+    assert all(e.scheduled_date is not None for e in rows)
+    assert first["id"] in {str(e.id) for e in rows}
