@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="description" content="Teens aged 13–17: help design an app for teens and get paid $60 for two virtual group sessions in November 2026.">
+  <meta name="description" content="Teens aged 13–17: help design an app for teens and get paid $60 for two virtual group sessions.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 120%27 fill=%27none%27><g transform=%27rotate(-50 60 60)%27><path d=%27M52 97 A38 38 0 1 1 68 97%27 stroke=%27%23135450%27 stroke-width=%2716%27 stroke-linecap=%27round%27/></g><circle cx=%2760%27 cy=%2760%27 r=%2719%27 fill=%27%239af6e4%27/></svg>">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="apple-touch-icon" href="https://app.floatcbt.com/brand/apple-touch-icon.png">
@@ -528,23 +528,11 @@
     .signup-meta { font-size: 15px; color: var(--text-mid); margin-bottom: 32px; }
     .signup-section { border: 1px solid var(--border); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
     .signup-section h3 { font-size: 16px; font-weight: 600; color: var(--text); }
-    .signup-section h3 .num { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--teal); color: var(--white); font-size: 14px; align-items: center; justify-content: center; margin-right: 8px; }
     .signup-section .hint { font-size: 14px; color: var(--text-mid); line-height: 1.5; margin-top: -6px; }
-    .dates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .date { position: relative; }
-    .date input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-    .date label { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--white); font-size: 15px; font-weight: 600; color: var(--text); cursor: pointer; text-align: center; }
-    .date label small { font-size: 12px; font-weight: 500; color: var(--text-mid); }
-    .date input:checked + label { border-color: var(--teal); background: var(--teal-light); color: var(--teal-dark); box-shadow: 0 0 0 1px var(--teal); }
-    .date input:focus-visible + label { outline: 3px solid rgba(19,84,80,0.35); outline-offset: 2px; }
-    .date input:disabled + label { color: var(--text-light); background: var(--off-white); cursor: not-allowed; text-decoration: line-through; }
-    .date input:disabled + label small { text-decoration: none; }
     .signup-form { display: flex; flex-direction: column; gap: 20px; }
     .form-group select { font-family: 'DM Sans', sans-serif; font-size: 15px; padding: 12px 16px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--white); color: var(--text); }
     .form-error { display: none; font-size: 14px; color: #b42318; background: #fef3f2; border: 1px solid #fecdca; border-radius: 10px; padding: 12px 14px; }
     .form-error.show { display: block; }
-    .signup-closed { display: none; text-align: center; padding: 32px; background: var(--off-white); border-radius: 16px; font-size: 16px; color: var(--text-mid); }
-    .signup-closed.show { display: block; }
     .questions { text-align: center; font-size: 15px; color: var(--text-mid); margin-top: 28px; }
     .questions a { color: var(--teal); font-weight: 600; }
 
@@ -559,7 +547,6 @@
       .details .problem-card { padding: 24px; }
       .waitlist { padding: 40px 20px 56px; }
       .signup-section { padding: 18px; }
-      .dates { gap: 8px; }
     }
   </style>
 </head>
@@ -578,7 +565,7 @@
   <section class="banner">
     <div class="banner-inner">
       <div>
-        <div class="banner-label">Calling all students · November 2026</div>
+        <div class="banner-label">Calling all students</div>
         <h1>Help design an app for teens. Get paid for your ideas.</h1>
         <p>Join two relaxed, virtual group chats and tell us what you really think about how apps should look, feel and work.</p>
         <div class="chips"><span class="chip">Ages 13–17</span><span class="chip">Virtual</span><span class="chip">Paid</span></div>
@@ -608,22 +595,10 @@
   <!-- SIGN-UP -->
   <section class="waitlist" id="signup">
     <div class="signup-inner">
-      <div class="banner-label" style="color: var(--teal)">Sign up by Friday, November 6</div>
-      <h2>Pick one date from each week</h2>
-      <p class="signup-meta">45–60 min · on video · open discussion · every session starts at 12pm Eastern</p>
-
-      <div class="signup-closed" id="signupClosed">Sign-ups have closed. Questions? <a href="mailto:sally@floatcbt.com">sally@floatcbt.com</a></div>
+      <h2>Sign up for the two sessions</h2>
+      <p class="signup-meta">Two sessions: your thoughts, then your ideas · 45–60 min each · on video · open discussion</p>
 
       <form class="signup-form" id="signupForm" novalidate>
-        <div class="signup-section">
-          <h3><span class="num">1</span>Session one · your thoughts</h3>
-          <div class="dates" id="week1" role="radiogroup" aria-label="Session one date"></div>
-        </div>
-        <div class="signup-section">
-          <h3><span class="num">2</span>Session two · your ideas</h3>
-          <div class="dates" id="week2" role="radiogroup" aria-label="Session two date"></div>
-        </div>
-
         <div class="signup-section">
           <h3>About you</h3>
           <div class="form-row">
@@ -679,7 +654,7 @@
 
       <div class="form-success" id="formSuccess" role="status">
         <h3>You're signed up.</h3>
-        <p>We've emailed your parent or guardian to ask for their permission, and sent your dates to your email. Your place is held for 3 days while they reply.</p>
+        <p>We've emailed your parent or guardian to ask for their permission. Once they've given it, Sally will email you to arrange the sessions.</p>
       </div>
 
       <p class="questions">Questions? <a href="mailto:sally@floatcbt.com">sally@floatcbt.com</a></p>
@@ -709,53 +684,10 @@
       errorBox.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
 
-    // "Tue Nov 10", in Eastern time, which is where the sessions are set.
-    function shortDate(iso) {
-      return new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
-    }
-
-    function renderDates(sessions) {
-      for (const week of [1, 2]) {
-        const box = document.getElementById('week' + week);
-        box.innerHTML = '';
-        for (const s of sessions.filter(x => x.week === week)) {
-          const id = 's-' + s.id;
-          const wrap = document.createElement('div');
-          wrap.className = 'date';
-          const input = document.createElement('input');
-          input.type = 'radio'; input.name = 'week' + week; input.value = s.id; input.id = id; input.disabled = s.full;
-          const label = document.createElement('label');
-          label.htmlFor = id;
-          label.innerHTML = '<span></span><small></small>';
-          label.firstChild.textContent = shortDate(s.starts_at);
-          label.lastChild.textContent = s.full ? 'Full' : '12pm ET';
-          wrap.append(input, label);
-          box.append(wrap);
-        }
-      }
-    }
-
-    async function loadSessions() {
-      try {
-        const r = await fetch(API + '/codesign/sessions');
-        const data = await r.json();
-        if (!data.open) {
-          form.style.display = 'none';
-          document.getElementById('signupClosed').classList.add('show');
-          return;
-        }
-        renderDates(data.sessions);
-      } catch (e) {
-        showError('We could not load the dates. Please refresh the page, or email sally@floatcbt.com.');
-      }
-    }
-
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       errorBox.classList.remove('show');
-      const picked = w => (form.querySelector('input[name="week' + w + '"]:checked') || {}).value;
       const val = id => document.getElementById(id).value.trim();
-      if (!picked(1) || !picked(2)) return showError('Pick one date from each week.');
       if (!val('teenFirst') || !val('teenLast') || !val('teenAge') || !val('teenEmail') || !val('parentName') || !val('parentEmail')) {
         return showError('Please fill in every box.');
       }
@@ -773,7 +705,6 @@
           body: JSON.stringify({
             teen_first_name: val('teenFirst'), teen_last_name: val('teenLast'), teen_age: Number(val('teenAge')),
             teen_email: val('teenEmail'), parent_name: val('parentName'), parent_email: val('parentEmail'),
-            session1_id: picked(1), session2_id: picked(2),
             // Anti-bot: the honeypot must be empty, and a real person takes more than a moment.
             company: document.getElementById('company').value,
             elapsed_ms: Date.now() - formLoadedAt
@@ -786,7 +717,6 @@
           return;
         }
         const detail = (await r.json().catch(() => ({}))).detail;
-        if (r.status === 409) { await loadSessions(); }
         showError(typeof detail === 'string' ? detail : 'Please check your answers and try again.');
       } catch (err) {
         showError('Something went wrong. Please try again.');
@@ -794,8 +724,6 @@
       btn.textContent = 'Sign up →';
       btn.disabled = false;
     });
-
-    loadSessions();
   </script>
 </body>
 </html>
