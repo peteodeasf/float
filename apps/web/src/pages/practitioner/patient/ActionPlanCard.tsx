@@ -5,29 +5,27 @@
  * Mockup agreed with Peter 2026-11-27: https://claude.ai/artifact/1N6pVXRJUCJg6HZS9PKC7x.
  * docs/plans/action-plans-build.md
  */
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  answerAccommodation, deleteActionPlan, setCheckNote, tickItem,
-  type ActionPlan, type ActionPlanItem, type ItemIn, type PlanIn, type Recording,
+  deleteActionPlan,
+  type ActionPlan, type ActionPlanItem, type ItemIn, type PlanIn,
 } from '../../../api/action_plans'
 import {
   getPatientExperiments, getPlanRungs, getTreatmentPlan,
-  type AvoidanceBehavior,
+  type AvoidanceBehavior, type PlannedExperiment,
 } from '../../../api/treatment'
 import { listAccommodations } from '../../../api/accommodations'
 import { listTools, type ToolPage } from '../../../api/tools'
 import { btn, iconBtn, menuItem, menuPanel } from '../../../components/ui/buttons'
-import { ANSWERS, answerInfo, type AccommodationAnswer } from '../../../lib/accommodationAnswers'
 import { SetupAndSchedule } from './SetupAndSchedule'
 import { localDay, pendingOn, setUpOn } from '../../../lib/planProgress'
-import { RecordExposureSheet } from './RecordExposureSheet'
 import { card, range } from './actionPlanCardStyle'
 import { DTBadge } from './shared'
 import { participantColors } from '../../../components/ui/participantColors'
 
 const cardHeader: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', padding: '12px 20px', borderBottom: '1px solid var(--float-border)' }
-const sectionLabel: CSSProperties = { fontSize: 11, fontWeight: 700, color: 'var(--float-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }
 // The editor's sections: a pale band with the Case Summary's teal heading, then named groups.
 // Mockup agreed with Peter 2026-11-27: https://claude.ai/artifact/3bRyryh7o8z9KDdaQ7TmqY.
 const sectionBand: CSSProperties = { padding: '12px 20px', background: 'var(--float-surface-muted)', borderBottom: '1px solid var(--float-border)' }
@@ -47,8 +45,6 @@ const pill = (tone: 'ready' | 'warn' | 'none'): CSSProperties => ({
   background: tone === 'ready' ? 'var(--float-primary-light)' : 'var(--float-surface-sunken)',
 })
 
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const weekday = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const errText = (e: unknown) => (e as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail ?? "That didn't save. Try again."
 
 const CANNOT_SHARE = 'Every line needs text, and every exposure has to be set up'
@@ -71,47 +67,97 @@ function LibraryLink({ page, children }: { page: ToolPage; children: ReactNode }
 /** The published page a line comes from. One unpublished since has nothing to open. */
 const pageOf = (toolId: string | null | undefined, pages: ToolPage[]) => pages.find(p => p.id === toolId)
 
-type Group = { match: (i: { kind: string; parent_only?: boolean | null }) => boolean }
-const SECTIONS: { label: (child: string) => string; groups: Group[] }[] = [
-  { label: c => `${c}'s work`, groups: [
-    { match: i => i.kind === 'exposure' },
-    { match: i => i.kind === 'tool' && !i.parent_only },
-  ] },
-  { label: () => 'Parent work', groups: [
-    { match: i => i.kind === 'accommodation' },
-    { match: i => i.kind === 'tool' && !!i.parent_only },
-    { match: i => i.kind === 'parent_instruction' },
-  ] },
-  { label: () => 'Rewards', groups: [{ match: i => i.kind === 'reward' }] },
-]
+// ── The view: the plan as it was set up ──────────────────────────────────────
+// The same sections and groups as the edit view, with nothing to tick, record or answer: the plan is
+// for setting up and sharing, and how it went is on the Progress tab (Peter, 2026-12-03).
+// Mockup: https://claude.ai/artifact/XHKJTi5y1b5VdQ2mA3t6My
 
-// ── The view: checking in ────────────────────────────────────────────────────
-
-function whoTicked(i: ActionPlanItem): string {
-  const when = i.done_at ? ` · ${shortDate(i.done_at)}` : ''
-  if (i.done_by === 'child') return `In their app${when}`
-  if (i.done_by === 'parent') return `Parent, in their app${when}`
-  return `In session${when}`
+/** "Thu, Sat": the days an exposure is scheduled on, inside the plan's dates. */
+function daysOn(rungId: string, experiments: PlannedExperiment[], startsOn: string, endsOn: string) {
+  const days = [...new Set(pendingOn(rungId, experiments).map(e => e.scheduled_date).filter((x): x is string => !!x)
+    .map(x => localDay(x)).filter(x => x >= startsOn && x <= endsOn))].sort()
+  return days.map(x => new Date(`${x}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' })).join(', ')
 }
 
-function recordingLine(r: Recording): string {
-  const parts = [r.recorded_by === 'clinician' ? 'in session' : r.recorded_by === 'child' ? 'by the child' : null]
-  if (r.fear_expected != null || r.fear_felt != null) parts.push(`Fear Level ${r.fear_expected ?? '–'} expected, ${r.fear_felt ?? '–'} felt`)
-  if (r.belief_before != null || r.belief_after != null) parts.push(`belief ${r.belief_before ?? '–'}% → ${r.belief_after ?? '–'}%`)
-  if (r.feared_outcome_occurred === false) parts.push("didn't happen")
-  if (r.feared_outcome_occurred === true) parts.push('it happened')
-  return parts.filter(Boolean).join(' · ')
-}
+const aside: CSSProperties = { fontSize: 12, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap' }
+const grayLine: CSSProperties = { fontSize: 12.5, color: 'var(--float-text-secondary)' }
+const nothingYet = <p style={{ margin: 0, padding: '10px 0', borderTop: '1px solid var(--float-border)', fontSize: 13, color: 'var(--float-text-hint)' }}>Nothing added yet.</p>
 
-function NoteField({ initial, onSave, onCancel }: { initial: string; onSave: (note: string) => void; onCancel: () => void }) {
-  const [draft, setDraft] = useState(initial)
+/** One line as it reads on the plan: its words, what sits beside them, and the gray lines below. */
+function ViewRow({ title, side, below }: { title: ReactNode; side?: ReactNode; below?: ReactNode[] }) {
   return (
-    <div style={{ display: 'flex', gap: 8, padding: '2px 0 6px 26px' }}>
-      <input aria-label="Check-in note" autoFocus value={draft} placeholder="A note only you will see" onChange={e => setDraft(e.target.value)} style={{ ...field, flex: 1 }}
-        onKeyDown={e => { if (e.key === 'Enter') onSave(draft); if (e.key === 'Escape') onCancel() }} />
-      <button onClick={() => onSave(draft)} style={btn('secondary', 'sm')}>Save</button>
-      <button onClick={onCancel} style={btn('quiet', 'sm')}>Cancel</button>
+    <div style={row}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <span style={rowTitle}>{title}</span>
+        {side}
+      </div>
+      {below?.filter(Boolean).map((b, n) => <span key={n} style={grayLine}>{b}</span>)}
     </div>
+  )
+}
+
+/** The plan's sections, read only. Shared by the card and its printed copy. */
+function PlanBody({ childName, plan, pages, experiments, print }: {
+  childName: string; plan: ActionPlan; pages: ToolPage[]; experiments: PlannedExperiment[]; print?: boolean
+}) {
+  const of = (match: (i: ActionPlanItem) => boolean) => plan.items.filter(match)
+  const words = (i: ActionPlanItem) => i.label || <span style={{ fontWeight: 400, color: 'var(--float-text-hint)' }}>Blank line</span>
+  const note = (i: ActionPlanItem) => i.note?.trim() ? `Note: ${i.note}` : null
+  const lines = (items: ActionPlanItem[], render: (i: ActionPlanItem) => ReactNode) =>
+    items.length ? <Lines>{items.map(render)}</Lines> : nothingYet
+  // The Library page it comes from, then what it is, on one gray line, as in the edit view.
+  const toolRow = (i: ActionPlanItem) => {
+    const page = pageOf(i.tool_id, pages)
+    const from = page ? <LibraryLink page={page}>{page.name}</LibraryLink> : i.tool_name
+    const summary = i.example_how_used || (!i.tool_name ? i.tool_summary : null)
+    return <ViewRow key={i.id} title={words(i)} below={[(from || summary) && <>{from}{from && summary && ' · '}{summary}</>, note(i)]} />
+  }
+  const exposures = of(i => i.kind === 'exposure')
+  const notSetUp = plan.state === 'draft' && exposures.some(i => i.avoidance_behavior_id && !setUpOn(i.avoidance_behavior_id, experiments))
+  return <>
+    <Section label={`${childName}'s work`} who="child" first print={print}>
+      <Group label="Exposures" status={notSetUp && <span style={pill('none')}>Not set up</span>}>
+        {lines(exposures, i => {
+          const days = i.avoidance_behavior_id ? daysOn(i.avoidance_behavior_id, experiments, plan.starts_on, plan.ends_on) : ''
+          return <ViewRow key={i.id} title={words(i)} below={[note(i)]}
+            side={<>{days && <span style={aside}>{days}</span>}<DTBadge value={i.fear_level} label="Fear Level" /></>} />
+        })}
+      </Group>
+      <Group label="Tools and strategies">{lines(of(i => i.kind === 'tool' && !i.parent_only), toolRow)}</Group>
+    </Section>
+    <Section label="Parent work" who="parent" print={print}>
+      <Group label="Accommodations">
+        {lines(of(i => i.kind === 'accommodation'), i => <ViewRow key={i.id} title={words(i)} below={[note(i)]} />)}
+      </Group>
+      <Group label="Strategies for the parent">{lines(of(i => i.kind === 'tool' && !!i.parent_only), toolRow)}</Group>
+      <Group label="How to help">
+        {lines(of(i => i.kind === 'parent_instruction'), i => (
+          <ViewRow key={i.id} title={words(i)} below={[note(i)]} side={i.share_with_child && <span style={aside}>{childName} sees this too</span>} />
+        ))}
+      </Group>
+    </Section>
+    <Section label="Rewards" print={print}>
+      {lines(of(i => i.kind === 'reward'), i => (
+        <ViewRow key={i.id} title={words(i)} side={i.reward_for && <span style={aside}>For {i.reward_for}</span>} />
+      ))}
+    </Section>
+  </>
+}
+
+/** The printed copy: the child's name, the dates, the plan, and when it was printed. Only shown
+ *  while printing (index.css, .plan-print), so the rest of the page is left off the PDF. Its layout
+ *  copies the monitoring report's (MonitoringReportPage.tsx). */
+function PrintedPlan(props: { childName: string; plan: ActionPlan; pages: ToolPage[]; experiments: PlannedExperiment[] }) {
+  return createPortal(
+    <div className="plan-print">
+      <h1 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 4px', color: 'var(--float-text-strong)' }}>{props.childName}</h1>
+      <h2 style={{ fontSize: 16, fontWeight: 500, margin: '0 0 24px', color: 'var(--float-text-secondary)' }}>Action plan · {range(props.plan)}</h2>
+      <PlanBody {...props} print />
+      <p style={{ margin: '24px 0 0', paddingTop: 12, borderTop: '1px solid var(--float-border)', fontSize: 12, color: 'var(--float-text-hint)' }}>
+        Generated by Float &middot; {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+      </p>
+    </div>,
+    document.body,
   )
 }
 
@@ -125,10 +171,6 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
   inFamilyApps?: boolean
 }) {
   const qc = useQueryClient()
-  const save = (p: ActionPlan) => qc.setQueryData<ActionPlan[]>(['action-plans', patientId], old => (old ?? [p]).map(x => (x.id === p.id ? p : x)))
-  const tickMut = useMutation({ mutationFn: ({ id, done }: { id: string; done: boolean }) => tickItem(id, done), onSuccess: save })
-  const answerMut = useMutation({ mutationFn: ({ id, answer }: { id: string; answer: AccommodationAnswer | null }) => answerAccommodation(id, answer), onSuccess: save })
-  const noteMut = useMutation({ mutationFn: ({ id, note }: { id: string; note: string }) => setCheckNote(id, note), onSuccess: save })
   // Deleting: behind ⋯ like a session note's Delete, then asks in place like a rung's Remove.
   // Mockup agreed with Peter 2026-11-30: https://claude.ai/artifact/EGS1hueu6JwBK3N39pvHtd
   const [menuOpen, setMenuOpen] = useState(false)
@@ -143,12 +185,21 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
       qc.invalidateQueries({ queryKey: ['action-plans', patientId] })
     },
   })
-  const [noting, setNoting] = useState<string | null>(null)
-  const [recording, setRecording] = useState<ActionPlanItem | null>(null)
+  // Print / Save PDF: the printed copy is on the page only while the browser prints.
+  const [printing, setPrinting] = useState(false)
+  useEffect(() => {
+    if (!printing) return
+    const done = () => { document.body.classList.remove('printing-plan'); setPrinting(false) }
+    document.body.classList.add('printing-plan')
+    window.addEventListener('afterprint', done)
+    window.print()
+    return () => { window.removeEventListener('afterprint', done); document.body.classList.remove('printing-plan') }
+  }, [printing])
+
   const closed = plan.state === 'closed'
-  // A draft is not shared yet: nothing on it can be ticked, recorded or noted.
   const draft = plan.state === 'draft'
-  const { data: experiments = [] } = useQuery({ queryKey: ['experiments', patientId], queryFn: () => getPatientExperiments(patientId), enabled: draft })
+  const { data: experiments = [] } = useQuery({ queryKey: ['experiments', patientId], queryFn: () => getPatientExperiments(patientId) })
+  const { data: pages = [] } = useQuery({ queryKey: ['tools'], queryFn: listTools, enabled: plan.items.some(i => !!i.tool_id) })
   const unready = draft ? plan.items.filter(i => i.kind === 'exposure' && i.avoidance_behavior_id && !setUpOn(i.avoidance_behavior_id, experiments)) : []
 
   // The same check the server makes when sharing (_share in action_plan_service.py).
@@ -156,84 +207,8 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
     || (i.kind === 'exposure' && !i.avoidance_behavior_id) || (i.kind === 'accommodation' && !i.accommodation_behavior_id)
   const canShare = !sharing && plan.items.length > 0 && unready.length === 0 && !plan.items.some(missing)
 
-  const draftLine = (i: ActionPlanItem) => (
-    <div key={i.id} style={{ borderBottom: '1px solid var(--float-surface-sunken)', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0' }}>
-      <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: i.label ? 'var(--float-text)' : 'var(--float-text-hint)' }}>
-        {wordsOf(i) || 'Blank line'}
-        {i.kind === 'reward' && i.reward_for && <span style={{ fontWeight: 400, color: 'var(--float-text-secondary)' }}> · for {i.reward_for}</span>}
-      </span>
-    </div>
-  )
-
-  const { data: pages = [] } = useQuery({ queryKey: ['tools'], queryFn: listTools, enabled: plan.items.some(i => !!i.tool_id) })
-  // The line's wording, with its Library page: the wording itself, or "from <page>" when they differ.
-  const wordsOf = (i: ActionPlanItem) => {
-    const page = pageOf(i.tool_id, pages)
-    if (!page || !i.label) return i.label
-    return i.tool_name
-      ? <>{i.label}<span style={{ fontWeight: 400, color: 'var(--float-text-secondary)' }}> · from <LibraryLink page={page}>{page.name}</LibraryLink></span></>
-      : <LibraryLink page={page}>{i.label}</LibraryLink>
-  }
-
-  const line = (i: ActionPlanItem) => draft ? draftLine(i) : (
-    <div key={i.id} style={{ borderBottom: '1px solid var(--float-surface-sunken)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0' }}>
-        {i.kind !== 'accommodation' && <input type="checkbox" aria-label={i.label} checked={i.done} disabled={tickMut.isPending}
-          aria-readonly={i.kind === 'exposure'} title={i.kind === 'exposure' ? 'Done once it is recorded' : undefined}
-          // An exposure is ticked by recording it, so its box only shows the state.
-          onChange={() => { if (i.kind !== 'exposure') tickMut.mutate({ id: i.id, done: !i.done }) }}
-          style={{ width: 16, height: 16, flexShrink: 0, accentColor: 'var(--float-primary)', cursor: i.kind === 'exposure' ? 'default' : 'pointer' }} />}
-        <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: 'var(--float-text)' }}>
-          {wordsOf(i)}
-          {i.kind === 'reward' && i.reward_for && <span style={{ fontWeight: 400, color: 'var(--float-text-secondary)' }}> · for {i.reward_for}</span>}
-        </span>
-        {i.kind === 'exposure'
-          ? <>
-              <span style={{ fontSize: 12, fontWeight: i.recordings?.length ? 600 : 400, color: i.recordings?.length ? 'var(--float-success)' : 'var(--float-text-hint)' }}>
-                {i.recordings?.length ? `${i.recordings.length} recorded` : 'Not recorded yet'}
-              </span>
-              {i.avoidance_behavior_id && !closed && <button onClick={() => setRecording(i)} style={{ ...btn('secondary', 'sm'), height: 24, fontSize: 12 }}>Record one</button>}
-            </>
-          : i.kind !== 'accommodation' && i.done && <span style={{ fontSize: 12, color: 'var(--float-text-secondary)' }}>{i.kind === 'reward' ? 'Given · ' : ''}{whoTicked(i)}</span>}
-        {!i.check_note && noting !== i.id && <button onClick={() => setNoting(i.id)} style={linkBtn}>+ Note</button>}
-      </div>
-      {i.kind === 'accommodation' && (
-        <div style={{ paddingBottom: 6, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--float-text-secondary)' }}>
-          {plan.state !== 'upcoming' && <div role="group" aria-label={i.label} style={{ display: 'flex', gap: 8 }}>
-            {ANSWERS.map(a => {
-              const on = i.answers?.some(x => x.by === 'clinician' && x.answer === a.key) ?? false
-              return (
-                <button key={a.key} aria-pressed={on} disabled={answerMut.isPending}
-                  onClick={() => answerMut.mutate({ id: i.id, answer: on ? null : a.key })}
-                  style={{ ...btn(on ? 'on' : 'secondary', 'sm'), height: 24, fontSize: 12 }}>{a.label}</button>
-              )
-            })}
-          </div>}
-          {i.answers?.filter(x => x.by === 'parent').map(x => (
-            <span key={x.email}>{x.email}: <b style={{ color: answerInfo(x.answer)?.color }}>{answerInfo(x.answer)?.label}</b>{x.answered_at ? ` · ${shortDate(x.answered_at)}` : ''}</span>
-          ))}
-        </div>
-      )}
-      {i.kind === 'exposure' && !!i.recordings?.length && (
-        <div style={{ padding: '0 0 6px 26px', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12, color: 'var(--float-text-secondary)' }}>
-          {i.recordings.map(r => (
-            <span key={r.id}><b style={{ color: 'var(--float-text)', fontWeight: 600 }}>{r.completed_date ? weekday(r.completed_date) : ''}</b> · {recordingLine(r)}</span>
-          ))}
-        </div>
-      )}
-      {noting === i.id
-        ? <NoteField initial={i.check_note ?? ''} onSave={note => { noteMut.mutate({ id: i.id, note }); setNoting(null) }} onCancel={() => setNoting(null)} />
-        : i.check_note && (
-          <button onClick={() => setNoting(i.id)} title="Change the note"
-            style={{ ...linkBtn, display: 'block', fontWeight: 400, fontStyle: 'italic', color: 'var(--float-text-secondary)', textAlign: 'left', padding: '0 0 6px 26px' }}>
-            Note: {i.check_note}
-          </button>
-        )}
-    </div>
-  )
-
   return (
-    <div style={card}>
+    <div style={{ ...card, overflow: 'hidden' }}>
       <div style={cardHeader}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="text-sm font-semibold text-slate-700">Action plan</span>
@@ -241,10 +216,7 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
           <span style={{ fontSize: 13, color: 'var(--float-text-secondary)' }}>{range(plan)}</span>
           {draft
             ? <span style={pill('warn')}>Draft · not shared</span>
-            : <>
-                <span style={pill(closed ? 'none' : 'ready')}>{closed ? 'Closed' : plan.state === 'upcoming' ? 'Starts soon' : 'Current'}</span>
-                <span style={{ fontSize: 12, color: 'var(--float-text-secondary)', marginLeft: 4 }}>{plan.done_count} of {plan.items.length} done</span>
-              </>}
+            : <span style={pill(closed ? 'none' : 'ready')}>{closed ? 'Closed' : plan.state === 'upcoming' ? 'Starts soon' : 'Current'}</span>}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {onEdit && !closed && <button onClick={onEdit} disabled={deleteMut.isPending} style={btn('secondary', 'sm')}>Edit</button>}
@@ -256,6 +228,7 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
             {menuOpen && <>
               <div onClick={() => setMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 10 }} />
               <div style={{ ...menuPanel, zIndex: 11 }} role="menu">
+                <button role="menuitem" style={menuItem()} onClick={() => { setMenuOpen(false); setPrinting(true) }}>Print / Save PDF</button>
                 <button role="menuitem" style={menuItem(true)} onClick={() => { setMenuOpen(false); setConfirmDelete(true) }}>Delete action plan</button>
               </div>
             </>}
@@ -275,32 +248,18 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
           {deleteMut.isError && <p role="alert" style={{ flexBasis: '100%', margin: 0, fontSize: 13, color: 'var(--float-danger)' }}>That didn't delete. Try again.</p>}
         </div>
       )}
-      <div style={{ padding: '14px 20px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {SECTIONS.map((sec, n) => {
-          const items = sec.groups.flatMap(g => plan.items.filter(g.match))
-          if (items.length === 0) return null
-          return <div key={n}><div style={sectionLabel}>{sec.label(childName)}</div>{items.map(line)}</div>
-        })}
-        {draft && (
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--float-text-secondary)' }}>
-            {plan.items.length === 0 ? 'Nothing on it yet. ' : ''}{childName}'s family can't see this yet.
-            {unready.length > 0 && ' To share it, set up each exposure.'}
-          </p>
-        )}
-        {!!shareError && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--float-danger)' }}>{errText(shareError)}</p>}
-        {(tickMut.isError || answerMut.isError || noteMut.isError) && (
-          <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--float-danger)' }}>{errText(tickMut.error ?? answerMut.error ?? noteMut.error)}</p>
-        )}
-      </div>
-      {recording?.avoidance_behavior_id && (
-        <RecordExposureSheet patientId={patientId} rungId={recording.avoidance_behavior_id} title={recording.label}
-          onClose={() => setRecording(null)}
-          onSaved={() => {
-            setRecording(null)
-            qc.invalidateQueries({ queryKey: ['action-plans', patientId] })
-            qc.invalidateQueries({ queryKey: ['experiments', patientId] })
-          }} />
+      <PlanBody childName={childName} plan={plan} pages={pages} experiments={experiments} />
+      {(draft || !!shareError) && (
+        <div style={{ padding: '0 20px 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {draft && (
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--float-text-secondary)' }}>
+              {childName}'s family can't see this yet.{unready.length > 0 && ' To share it, set up each exposure.'}
+            </p>
+          )}
+          {!!shareError && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--float-danger)' }}>{errText(shareError)}</p>}
+        </div>
       )}
+      {printing && <PrintedPlan childName={childName} plan={plan} pages={pages} experiments={experiments} />}
     </div>
   )
 }
@@ -407,15 +366,18 @@ function ToolAdder({ pages, onAdd, parentOnly }: { pages: ToolPage[]; parentOnly
 
 /** A section of the plan. The child's work is the child's purple and the parent's the parent's teal,
  *  the colors the session notes use for them (participantColors.ts). Rewards keep the plain band. */
-function Section({ label, who, children, first }: { label: string; who?: 'child' | 'parent'; children: ReactNode; first?: boolean }) {
+function Section({ label, who, children, first, print }: { label: string; who?: 'child' | 'parent'; children: ReactNode; first?: boolean; print?: boolean }) {
   const tone = who ? participantColors(who) : null
-  const band = { ...sectionBand, ...(tone ? { background: tone.bg } : {}), ...(first ? {} : { borderTop: '1px solid var(--float-border)' }) }
+  // On paper the band is a colored rule, not a fill, so it prints without background colors.
+  const band: CSSProperties = print
+    ? { padding: '8px 0', borderBottom: `2px solid ${tone?.bg ?? 'var(--float-border)'}` }
+    : { ...sectionBand, ...(tone ? { background: tone.bg } : {}), ...(first ? {} : { borderTop: '1px solid var(--float-border)' }) }
   return (
-    <section>
+    <section style={print ? { breakInside: 'avoid-page' } : undefined}>
       <div style={band}>
         <span style={{ ...sectionTitle, ...(tone ? { color: tone.text } : {}) }}>{label}</span>
       </div>
-      <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 28 }}>{children}</div>
+      <div style={{ padding: print ? '14px 0 24px' : 20, display: 'flex', flexDirection: 'column', gap: print ? 18 : 28 }}>{children}</div>
     </section>
   )
 }
@@ -533,11 +495,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
   // each save straight away. One the child has done since keeps its place (the server's rule too).
   const canSave = !saving && !badDates && (isDraft || (items.length > 0 && !emptyText && !exposures.some(d => !d.id && notSetUp(d))))
   /** "Thu, Sat": the days it is scheduled on, inside the plan. */
-  const daysOf = (rungId: string) => {
-    const days = [...new Set(pendingOn(rungId, experiments).map(e => e.scheduled_date).filter((x): x is string => !!x)
-      .map(x => localDay(x)).filter(x => x >= startsOn && x <= endsOn))].sort()
-    return days.map(x => new Date(`${x}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' })).join(', ')
-  }
+  const daysOf = (rungId: string) => daysOn(rungId, experiments, startsOn, endsOn)
 
   const removeX = (d: Draft) => <button aria-label={`Remove ${d.label}`} title="Remove" onClick={() => remove(d.key)} style={removeBtn}>×</button>
   const onNote = (d: Draft) => (v: string) => patch(d.key, { note: v })

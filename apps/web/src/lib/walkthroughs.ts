@@ -113,7 +113,8 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
       { id: 'fill', title: 'Fill it in', body: 'Add lines under each section. Save keeps it as a draft, and the family cannot see it.' },
       { title: 'Set up and schedule', body: 'Set up and schedule goes through each exposure with the child, then picks the days for all of them at once. High confidence is recommended.' },
       { id: 'share', title: 'Share it', body: 'Share with family, on the draft. Every line needs text, and every exposure has to be set up.' },
-      { title: 'Check in on it', body: 'Tick what was done, record exposures, and answer how each accommodation went. + Note adds a note only you see.' },
+      { title: 'Print it', body: 'Print / Save PDF, under ⋯ on the plan, makes a copy of the plan to print or send.' },
+      { title: 'See how it went', body: 'The Progress tab shows what the family did with the plan.' },
       { title: 'Look back', body: 'Earlier action plans lists the ones that ended.' },
     ],
     seesLabel: 'What the family sees',
@@ -121,7 +122,6 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     know: [
       'One draft at a time. + New action plan comes back once the draft is shared.',
       'When a new plan is shared, the one still running ends the day the new one starts.',
-      'An exposure is done by recording it, not by ticking it.',
     ],
   },
 

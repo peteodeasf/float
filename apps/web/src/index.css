@@ -26,3 +26,9 @@
   .float-info-dot, .float-info-pop, .float-show-me { animation: none; }
   .float-show-me { outline: 3px solid var(--float-primary); outline-offset: 3px; }
 }
+/* Print / Save PDF on an action plan: only the plan's printed copy goes on the page. ActionPlanCard.tsx */
+.plan-print { display: none; }
+@media print {
+  body.printing-plan > *:not(.plan-print) { display: none !important; }
+  body.printing-plan > .plan-print { display: block; padding: 0 8px; }
+}
