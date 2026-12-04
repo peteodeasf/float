@@ -208,7 +208,6 @@ export function progressFor(id: WalkthroughId, f: Facts): Progress | null {
         empty && 'The draft has nothing on it yet. Add at least one line.',
         blank > 0 && `${cap(count(blank, 'line is', 'lines are'))} blank. Fill ${blank === 1 ? 'it' : 'them'} in or remove ${blank === 1 ? 'it' : 'them'}.`,
         gone > 0 && `${cap(count(gone, 'line points', 'lines point'))} to a rung or accommodation that was deleted. Remove ${gone === 1 ? 'it' : 'them'}.`,
-        notReady > 0 && `${cap(count(notReady, "exposure isn't", "exposures aren't"))} set up yet. Set ${notReady === 1 ? 'it' : 'them'} up before you share the plan.`,
       ].filter(Boolean).join(' ')
       return progress(id, f, {
         past: !!draft || live, go: 'ladder',
@@ -216,6 +215,8 @@ export function progressFor(id: WalkthroughId, f: Facts): Progress | null {
         steps: {
           start: { done: !!draft || live, status: !draft && !live && shared.length ? 'The last plan has ended. Start the next one.' : undefined },
           ...(draft ? { fill: { done: !gaps, status: gaps || undefined } } : {}),
+          // Says what to click, under its own step (Peter, 2026-12-04).
+          ...(draft ? { setup: { done: notReady === 0, status: notReady > 0 ? `${cap(count(notReady, "exposure isn't", "exposures aren't"))} set up yet. Click Edit, then Set up and schedule.` : undefined } } : {}),
           ...(draft ? { share: { done: false, status: "This plan is a draft. The family can't see it yet." } } : live ? { share: { done: true, status: shared.some(p => p.state === 'current') ? 'The family can see this plan.' : 'You have shared this plan. The family will see it when it starts.' } } : {}),
         },
       })
