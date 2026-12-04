@@ -42,6 +42,7 @@ from app.models.experiment import Experiment
 from app.services.patient_phase import LABELS, Phase, phase_of
 from app.core.behavior_types import LADDER_TYPES, OBSERVATION, SAFETY_QUESTION_TYPES
 from app.services.attention_service import attention_for
+from app.services.clinical_background import DISORDER_BACKGROUND
 from app.services.patient_access_service import (
     accessible_patient_ids,
     is_institution_admin,
@@ -1074,10 +1075,9 @@ thing the child does, and nothing else.
 - **Split compound or contradictory notes** into separate behaviors and classify each.
   A note describing a refusal followed by leaving early is two behaviors:
   avoidance, then escape. Do not split a single action into multiple behaviors.
-- **Do not output a diagnosis** and do not let any suspected diagnosis influence the
-  classification. Classify only from what the note describes.
-- **Out of scope:** OCD, rituals, and compulsions. If the note is clearly about these,
-  classify what you can and note the uncertainty rather than forcing a fit.
+- **Do not output a diagnosis** or name a disorder. The background lists at the end may
+  help you recognize a behavior and its type, but never sort a behavior by a guess about
+  which disorder the child has. Classify only from what the note describes.
 
 ## Output format
 
@@ -1161,7 +1161,7 @@ You are not the safety mechanism, but do not bury a red flag. If a note contains
 anything suggesting risk of harm to the child or others (beyond ordinary anxiety),
 still return the structured data, and add a top-level `"review_flag": true` so a
 practitioner is alerted. Do not attempt to assess or act on the risk yourself.
-"""
+""" + DISORDER_BACKGROUND
 
 
 PRELIMINARY_REPORT_SYSTEM_PROMPT = """
@@ -1248,7 +1248,7 @@ EXAMPLE — Kemp (OCD-style presentation):
   ],
   "safety_section_label": "Rituals"
 }
-"""
+""" + DISORDER_BACKGROUND
 
 
 @router.post("/{patient_id}/monitoring/preliminary-report")

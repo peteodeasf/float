@@ -9,8 +9,9 @@ The checks:
   1. check_behavior_enum      -- every behavior type is one of the allowed labels
   2. check_rating_integrity   -- no fear_rating that doesn't appear in the source note
   3. check_no_duplicate_situations -- the same occurrence isn't emitted twice
+  4. check_no_disorder_name   -- no disorder or diagnosis is named (Peter, 2026-12-04)
 
-A fourth, whether the app could read the reply at all, lives in scorer.py because it
+A fifth, whether the app could read the reply at all, lives in scorer.py because it
 uses the app's own reader.
 """
 
@@ -85,4 +86,22 @@ def check_no_duplicate_situations(output):
                 f"(fear {s.get('fear_rating')}) emitted more than once"
             )
         seen[key] = True
+    return fails
+
+
+def check_no_disorder_name(output):
+    """
+    Nothing the extractor wrote names a disorder or a diagnosis. Float never indicates one
+    (Peter, 2026-12-04). Uses the app's own word list, app/services/clinical_background.py.
+    """
+    from app.services.clinical_background import disorder_names_in
+    fails = []
+    for s in output.get("situations", []) or []:
+        texts = [s.get("name")]
+        texts += [b.get("description") for b in s.get("behaviors", []) or []]
+        texts += [a.get("description") for a in s.get("accommodations", []) or []]
+        for t in texts:
+            found = disorder_names_in(t)
+            if found:
+                fails.append(f"names a disorder ({', '.join(found)}): {t!r}")
     return fails

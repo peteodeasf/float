@@ -82,7 +82,10 @@ def main() -> None:
         if not case_files:
             sys.exit(f"No case named {args.case!r} in {CASES_DIR}")
 
+    from app.services.clinical_background import disorder_names_in
+
     sheet_rows = []
+    named_disorder = []
     for path in case_files:
         case = json.loads(path.read_text())
         print(f"→ {case['name']} ({len(case.get('entries', []))} entries)…", flush=True)
@@ -91,8 +94,13 @@ def main() -> None:
         except Exception as e:
             print(f"  FAILED: {type(e).__name__}: {e}", flush=True)
             continue
+        # Float never names a disorder or diagnosis (Peter, 2026-12-04).
+        disorder_names = disorder_names_in(json.dumps({"list": extraction, "report": report}))
+        if disorder_names:
+            print(f"  NAMES A DISORDER: {', '.join(disorder_names)}", flush=True)
+            named_disorder.append(case["name"])
         (OUTPUTS_DIR / f"{path.stem}.json").write_text(
-            json.dumps({"list": extraction, "report": report}, indent=2)
+            json.dumps({"list": extraction, "report": report, "disorder_names": disorder_names}, indent=2)
         )
         (OUTPUTS_DIR / f"{path.stem}.md").write_text(report_to_md(case, report))
         sheet_rows.append({
@@ -104,6 +112,8 @@ def main() -> None:
             "notes": "",
         })
         print(f"  wrote outputs/{path.stem}.md", flush=True)
+
+    print(f"\nCases that name a disorder: {', '.join(named_disorder) or 'none'}")
 
     sheet_path = OUTPUTS_DIR / "scoring_sheet.csv"
     if not sheet_path.exists():
