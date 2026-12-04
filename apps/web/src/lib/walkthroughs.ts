@@ -111,8 +111,8 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     steps: [
       { id: 'start', title: 'Start a plan', body: 'Click + New action plan and set its dates.' },
       { id: 'fill', title: 'Fill it in', body: 'Add lines under each section. Save keeps it as a draft, and the family cannot see it.' },
-      { title: 'Set up and schedule', body: 'Set up and schedule goes through each exposure with the child, then picks the days for all of them at once. High confidence is recommended.' },
-      { id: 'share', title: 'Share it', body: 'Share with family, on the draft. Every line needs text, and every exposure has to be set up.' },
+      { id: 'setup', title: 'Set up each exposure', body: 'Click Edit, then Set up and schedule under Exposures. Go through each exposure with the child, then pick the days for all of them at once. High confidence is recommended.' },
+      { id: 'share', title: 'Share it', body: 'Click Share with family on the draft. It works once every line has text and every exposure is set up.' },
       { title: 'Print it', body: 'Print / Save PDF, under ⋯ on the plan, makes a copy of the plan to print or send.' },
       { title: 'See how it went', body: 'The Progress tab shows what the family did with the plan.' },
       { title: 'Look back', body: 'Earlier action plans lists the ones that ended.' },

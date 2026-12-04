@@ -222,7 +222,7 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
           {draft
             ? <span style={pill('warn')}>Draft · not shared</span>
             : <span style={pill(closed ? 'none' : 'ready')}>{closed ? 'Closed' : plan.state === 'upcoming' ? 'Starts soon' : 'Current'}</span>}
-          {unready.length > 0 && <span style={{ fontSize: 12, color: 'var(--float-text-secondary)' }}>Set up each exposure to share it.</span>}
+          {unready.length > 0 && <span style={{ fontSize: 12, color: 'var(--float-text-secondary)' }}>Set up exposures to share.</span>}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {onEdit && !closed && <button onClick={onEdit} disabled={deleteMut.isPending} style={btn('secondary', 'sm')}>Edit</button>}
