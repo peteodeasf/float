@@ -30,11 +30,14 @@ const cardHeader: CSSProperties = { display: 'flex', alignItems: 'center', justi
 // Mockup agreed with Peter 2026-11-27: https://claude.ai/artifact/3bRyryh7o8z9KDdaQ7TmqY.
 const sectionBand: CSSProperties = { padding: '12px 20px', background: 'var(--float-surface-muted)', borderBottom: '1px solid var(--float-border)' }
 const sectionTitle: CSSProperties = { fontSize: 12, fontWeight: 700, color: 'var(--float-primary)', textTransform: 'uppercase', letterSpacing: '0.06em' }
-const groupTitle: CSSProperties = { fontSize: 13, fontWeight: 600, color: 'var(--float-text)' }
+// A group's title sits in a gray bar, and its lines are plain text indented under it, so the two
+// never read alike (Peter, 2026-12-04; mockup https://claude.ai/artifact/YYt9YL9HqiUGAPYeU2Yz4y).
+const groupBar: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, background: 'var(--float-surface-sunken)', borderRadius: 'var(--float-radius-sm)', padding: '8px 12px' }
+const groupTitle: CSSProperties = { fontSize: 14, fontWeight: 700, color: 'var(--float-text-strong)' }
 // Plain rows with a line between them, not cards inside the card (Peter, 2026-12-03).
 // Mockup: https://claude.ai/artifact/PDG74t1uvKiZfuxyPapMx6
 const row: CSSProperties = { padding: '10px 0', borderBottom: '1px solid var(--float-border)', display: 'flex', flexDirection: 'column', gap: 4 }
-const rowTitle: CSSProperties = { flex: 1, fontSize: 14, fontWeight: 600, color: 'var(--float-text)' }
+const rowTitle: CSSProperties = { flex: 1, fontSize: 14, fontWeight: 400, color: 'var(--float-text)' }
 const field: CSSProperties = { fontFamily: 'inherit', fontSize: 12, padding: '6px 8px', border: '1px solid var(--float-border)', borderRadius: 6, boxSizing: 'border-box', color: 'var(--float-text)', background: 'var(--float-surface)' }
 const hint: CSSProperties = { fontSize: 12, color: 'var(--float-text-hint)', margin: 0 }
 const removeBtn: CSSProperties = { background: 'none', border: 'none', color: 'var(--float-text-hint)', cursor: 'pointer', fontSize: 14, padding: '0 2px' }
@@ -45,6 +48,8 @@ const pill = (tone: 'ready' | 'warn' | 'none'): CSSProperties => ({
   background: tone === 'ready' ? 'var(--float-primary-light)' : 'var(--float-surface-sunken)',
 })
 
+// White, so it stands out on the gray group bar.
+const notSetUpPill: CSSProperties = { ...pill('none'), background: 'var(--float-surface)' }
 const errText = (e: unknown) => (e as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail ?? "That didn't save. Try again."
 
 const CANNOT_SHARE = 'Every line needs text, and every exposure has to be set up'
@@ -81,7 +86,7 @@ function daysOn(rungId: string, experiments: PlannedExperiment[], startsOn: stri
 
 const aside: CSSProperties = { fontSize: 12, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap' }
 const grayLine: CSSProperties = { fontSize: 12.5, color: 'var(--float-text-secondary)' }
-const nothingYet = <p style={{ margin: 0, padding: '10px 0', borderTop: '1px solid var(--float-border)', fontSize: 13, color: 'var(--float-text-hint)' }}>Nothing added yet.</p>
+const nothingYet = <p style={{ margin: 0, padding: '10px 0', fontSize: 13, color: 'var(--float-text-hint)' }}>Nothing added yet.</p>
 
 /** One line as it reads on the plan: its words, what sits beside them, and the gray lines below. */
 function ViewRow({ title, side, below }: { title: ReactNode; side?: ReactNode; below?: ReactNode[] }) {
@@ -116,7 +121,7 @@ function PlanBody({ childName, plan, pages, experiments, print }: {
   const notSetUp = plan.state === 'draft' && exposures.some(i => i.avoidance_behavior_id && !setUpOn(i.avoidance_behavior_id, experiments))
   return <>
     <Section label={`${childName}'s work`} who="child" first print={print}>
-      <Group label="Exposures" status={notSetUp && <span style={pill('none')}>Not set up</span>}>
+      <Group label="Exposures" status={notSetUp && <span style={notSetUpPill}>Not set up</span>}>
         {lines(exposures, i => {
           const days = i.avoidance_behavior_id ? daysOn(i.avoidance_behavior_id, experiments, plan.starts_on, plan.ends_on) : ''
           return <ViewRow key={i.id} title={words(i)} below={[note(i)]}
@@ -129,8 +134,8 @@ function PlanBody({ childName, plan, pages, experiments, print }: {
       <Group label="Accommodations">
         {lines(of(i => i.kind === 'accommodation'), i => <ViewRow key={i.id} title={words(i)} below={[note(i)]} />)}
       </Group>
-      <Group label="Strategies for the parent">{lines(of(i => i.kind === 'tool' && !!i.parent_only), toolRow)}</Group>
-      <Group label="How to help">
+      <Group label="Tools and strategies">{lines(of(i => i.kind === 'tool' && !!i.parent_only), toolRow)}</Group>
+      <Group label={`How to support ${childName}`}>
         {lines(of(i => i.kind === 'parent_instruction'), i => (
           <ViewRow key={i.id} title={words(i)} below={[note(i)]} side={i.share_with_child && <span style={aside}>{childName} sees this too</span>} />
         ))}
@@ -210,13 +215,14 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
   return (
     <div style={{ ...card, overflow: 'hidden' }}>
       <div style={cardHeader}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span className="text-sm font-semibold text-slate-700">Action plan</span>
           <span style={{ fontSize: 12, color: 'var(--float-border-strong)' }}>&middot;</span>
           <span style={{ fontSize: 13, color: 'var(--float-text-secondary)' }}>{range(plan)}</span>
           {draft
             ? <span style={pill('warn')}>Draft · not shared</span>
             : <span style={pill(closed ? 'none' : 'ready')}>{closed ? 'Closed' : plan.state === 'upcoming' ? 'Starts soon' : 'Current'}</span>}
+          {unready.length > 0 && <span style={{ fontSize: 12, color: 'var(--float-text-secondary)' }}>Set up each exposure to share it.</span>}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {onEdit && !closed && <button onClick={onEdit} disabled={deleteMut.isPending} style={btn('secondary', 'sm')}>Edit</button>}
@@ -249,15 +255,8 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
         </div>
       )}
       <PlanBody childName={childName} plan={plan} pages={pages} experiments={experiments} />
-      {(draft || !!shareError) && (
-        <div style={{ padding: '0 20px 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {draft && (
-            <p style={{ margin: 0, fontSize: 12, color: 'var(--float-text-secondary)' }}>
-              {childName}'s family can't see this yet.{unready.length > 0 && ' To share it, set up each exposure.'}
-            </p>
-          )}
-          {!!shareError && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--float-danger)' }}>{errText(shareError)}</p>}
-        </div>
+      {!!shareError && (
+        <p role="alert" style={{ margin: 0, padding: '0 20px 20px', fontSize: 13, color: 'var(--float-danger)' }}>{errText(shareError)}</p>
       )}
       {printing && <PrintedPlan childName={childName} plan={plan} pages={pages} experiments={experiments} />}
     </div>
@@ -386,15 +385,15 @@ function Section({ label, who, children, first, print }: { label: string; who?: 
 function Group({ label, status, children }: { label: string; status?: ReactNode; children: ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={groupTitle}>{label}</span>{status}</div>
-      {children}
+      <div style={groupBar}><span style={groupTitle}>{label}</span>{status}</div>
+      <div style={{ paddingLeft: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>{children}</div>
     </div>
   )
 }
 
 /** The lines in a group, or nothing when there are none, so an empty group has no extra gap. */
 function Lines({ children }: { children: ReactNode[] }) {
-  return children.length ? <div style={{ borderTop: '1px solid var(--float-border)' }}>{children}</div> : null
+  return children.length ? <div>{children}</div> : null
 }
 
 /** Text that reads as text, and turns into a box when clicked. */
@@ -404,7 +403,7 @@ function EditableText({ value, label, placeholder, onChange, small }: {
   const [editing, setEditing] = useState(false)
   const look: CSSProperties = small
     ? { fontSize: 12, fontWeight: 400, color: 'var(--float-text-secondary)' }
-    : { fontSize: 14, fontWeight: 600, color: 'var(--float-text)' }
+    : { fontSize: 14, fontWeight: 400, color: 'var(--float-text)' }
   if (editing) {
     return <input aria-label={label} autoFocus value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)}
       onBlur={() => setEditing(false)} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setEditing(false) }}
@@ -551,7 +550,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
       <Section label={`${childName}'s work`} who="child" first>
         {/* One status for the group and one button below it; nothing beside each exposure (Peter,
             2026-12-03). docs/plans/action-plan-scheduling.md */}
-        <Group label="Exposures" status={exposures.some(notSetUp) && <span style={pill('none')}>Not set up</span>}>
+        <Group label="Exposures" status={exposures.some(notSetUp) && <span style={notSetUpPill}>Not set up</span>}>
           <Lines>
             {of(i => i.kind === 'exposure').map(d => {
               const days = d.avoidance_behavior_id ? daysOf(d.avoidance_behavior_id) : ''
@@ -596,15 +595,15 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
               </select>
             )}
         </Group>
-        <Group label="Strategies for the parent">
+        <Group label="Tools and strategies">
           <Lines>{of(i => i.kind === 'tool' && !!i.parent_only).map(toolRow)}</Lines>
           <ToolAdder pages={tools.filter(t => t.audience === 'parent' && canAdd(t))} parentOnly onAdd={add} />
         </Group>
-        <Group label="How to help">
+        <Group label={`How to support ${childName}`}>
           <Lines>
             {of(i => i.kind === 'parent_instruction').map(d => (
               <LineRow key={d.key} note={d.note} onNote={onNote(d)} remove={removeX(d)}
-                title={<EditableText label="How to help" value={d.text ?? ''} onChange={v => patch(d.key, { text: v, label: v })} />}
+                title={<EditableText label={`How to support ${childName}`} value={d.text ?? ''} onChange={v => patch(d.key, { text: v, label: v })} />}
                 aside={
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap' }}>
                     <input type="checkbox" checked={!!d.share_with_child} onChange={e => patch(d.key, { share_with_child: e.target.checked })} />

@@ -62,7 +62,7 @@ describe("a draft's Share with family button", () => {
   it('is off while an exposure is answered only part way, with no confidence yet', async () => {
     db.experiments = [{ ...setUp('high'), confidence_level: null }]
     const button = show(exposure)
-    await screen.findByText(/To share it, set up each exposure/)
+    await screen.findByText('Set up each exposure to share it.')
     expect(button).toBeDisabled()
   })
 
