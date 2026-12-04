@@ -48,6 +48,7 @@ def score_case(case, prompt):
         "behavior_enum": checks.check_behavior_enum(parsed_for_checks),
         "rating_integrity": checks.check_rating_integrity(parsed_for_checks, case["source_note"]),
         "no_duplicate_situations": checks.check_no_duplicate_situations(parsed_for_checks),
+        "no_disorder_name": checks.check_no_disorder_name(parsed_for_checks),
     }
     # The app reads the reply leniently (a fenced block is fine), so the check is whether it could.
     det["app_can_read"] = [] if out is not None else ["the app could not read the reply"]
