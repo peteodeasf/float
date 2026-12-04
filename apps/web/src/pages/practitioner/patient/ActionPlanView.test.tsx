@@ -28,9 +28,13 @@ afterEach(() => { document.body.className = ''; vi.restoreAllMocks() })
 describe('the action plan view, set out like the edit view (Peter, 2026-12-03)', () => {
   it('has the same sections and groups, and says so where nothing is added yet', () => {
     view('current', item({ note: 'Practice at home first' }))
-    for (const label of ["Jackson's work", 'Parent work', 'Rewards', 'Exposures', 'Tools and strategies', 'Accommodations', 'Strategies for the parent', 'How to help']) {
+    for (const label of ["Jackson's work", 'Parent work', 'Rewards', 'Exposures', 'Accommodations', 'How to support Jackson']) {
       expect(screen.getByText(label)).toBeVisible()
     }
+    // Peter, 2026-12-04: the parent's group has the same name as the child's.
+    expect(screen.getAllByText('Tools and strategies')).toHaveLength(2)
+    expect(screen.queryByText('Strategies for the parent')).toBeNull()
+    expect(screen.queryByText('How to help')).toBeNull()
     expect(screen.getAllByText('Nothing added yet.')).toHaveLength(5)
     expect(screen.getByText('Fear Level 4')).toBeVisible()
     expect(screen.getByText('Note: Practice at home first')).toBeVisible()
@@ -64,5 +68,14 @@ describe('Print / Save PDF', () => {
     fireEvent(window, new Event('afterprint'))
     expect(document.body.querySelector('.plan-print')).toBeNull()
     expect(document.body).not.toHaveClass('printing-plan')
+  })
+
+  // Peter, 2026-12-04: what a draft needs before it can be shared is said on the title row, beside
+  // "Draft · not shared", not at the bottom of the card.
+  it('says on the title row that an exposure needs setting up', async () => {
+    view('draft', item({}))
+    const status = await screen.findByText('Set up each exposure to share it.')
+    expect(status.parentElement).toHaveTextContent('Draft · not shared')
+    expect(screen.queryByText(/can't see this yet/)).toBeNull()
   })
 })
