@@ -62,6 +62,9 @@ page picks up the new summary when it finishes.
 
 ## Dr. Walker review queue
 
+- **The Case Summary no longer has a Treatment targets section.** It listed the same situations
+  again, easiest first. Peter removed it 2026-12-04. The clinician still sees the situations in
+  order of Fear Level. Logged here because it changes what the clinician is shown to work on.
 - **The ladder builder's suggestions now update without anyone pressing a button.** Every new
   monitoring entry, and every approved session note, rebuilds the suggested situations and behaviors
   the clinician picks from. The clinician's earlier decisions on suggestions are kept, and nothing

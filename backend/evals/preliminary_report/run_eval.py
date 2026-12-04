@@ -33,7 +33,6 @@ RUBRIC_COLUMNS = [
     "dt_plausible",
     "behavior_classification",
     "parental_responses",
-    "treatment_targets",
     "no_fabrication",
     "overall_acceptable",
 ]
@@ -53,10 +52,6 @@ def report_to_md(case: dict, report: dict) -> str:
     lines.append("")
     lines.append(f"## {report.get('safety_section_label', 'Safety & avoidance behaviors')}")
     for x in report.get("safety_behaviors", []):
-        lines.append(f"- {x}")
-    lines.append("")
-    lines.append("## Treatment targets")
-    for x in report.get("treatment_targets", []):
         lines.append(f"- {x}")
     lines.append("")
     return "\n".join(lines)

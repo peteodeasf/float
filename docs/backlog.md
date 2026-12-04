@@ -265,7 +265,13 @@ says; the ones marked "needs design" are not ready for an agent until he has dra
 | **Monitoring by more than one person** | Not built. From Dr. Walker's consultation guidance (Peter, 2026-09-15): both parents should monitor for the week, and sometimes a teacher or caregiver. Today a patient can have only one open monitoring form, sent to one address (`send_monitoring_form` in `monitoring.py` refuses a second). Related to two-parent accounts under Parent. | M |
 | **Treatment plan — exposure ladder and parent accommodations** | In progress. See [`ladder-generation.md`](plans/ladder-generation.md) and [`flat-ladder-grouped-situations.md`](plans/flat-ladder-grouped-situations.md). | L |
 
-## Treatment targets in the Case Summary are just the situations again `M`
+## Treatment targets in the Case Summary are just the situations again — REMOVED 2026-12-04
+
+Peter, 2026-12-04: remove the Treatment targets section from the Case Summary. The AI no longer
+writes it and the screen no longer shows it. Summaries saved before then still hold the old list,
+but it is not shown. If treatment targets come back, start from Dr. Walker's examples, as below.
+What it said before:
+
 - **Today:** the Case Summary's "Treatment targets" section repeats the situations, easiest first.
   That is what the AI is told to write: point 4 of `PRELIMINARY_REPORT_SYSTEM_PROMPT` in
   `backend/app/api/routers/patients.py` says "TREATMENT_TARGETS — the trigger situations to work

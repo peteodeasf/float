@@ -645,7 +645,7 @@ export default function PatientPage() {
   // Preliminary Report (Step 2) — AI clinical summary, persisted on the formulation
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState<string | null>(null)
-  // Always the saved summary. AI Refresh used to keep its own copy, which then hid every later
+  // Always the saved summary. Refresh used to keep its own copy, which then hid every later
   // automatic update until the page was reloaded.
   const preliminaryReport = formulation?.preliminary_report ?? null
 
@@ -1023,7 +1023,7 @@ export default function PatientPage() {
     </div>
   )
 
-  // AI Refresh reads the monitoring log once it has 3 entries, and any approved session note.
+  // Refresh reads the monitoring log once it has 3 entries, and any approved session note.
   const canRefresh = canBuildSummary(monitoringForm?.entries_count ?? 0, sessionNotes ?? [])
 
 
@@ -1111,10 +1111,10 @@ export default function PatientPage() {
           </div>
         </div>
       )}
-      <ReportSection label="Parental responses" items={summary.parentalResponses} />
+      <ReportSection label="Parental responses" items={summary.parentalResponses}
+        info={<InfoDot {...INFO.parentalResponses(guideInput)} align="left" />} />
       <ReportSection label={preliminaryReport.safety_section_label || 'Safety & avoidance behaviors'} items={summary.safetyBehaviors}
         info={<InfoDot {...INFO.safetyAvoidance()} align="left" />} />
-      <ReportSection label="Treatment targets" items={summary.treatmentTargets} />
       <ReportSection label="Notes from sessions" items={summary.notes} />
     </div>
   ) : null
@@ -1135,15 +1135,15 @@ export default function PatientPage() {
         </div>
         {canRefresh && (
           <Button kind="primary" size="sm" data-walkthrough="ai-refresh" onClick={handleGenerateReport} disabled={reportLoading || summaryUpdating} style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-            {reportLoading ? 'Refreshing…' : 'AI Refresh'}
+            {reportLoading ? 'Refreshing…' : 'Refresh'}
           </Button>
         )}
       </div>
       {/* How the summary is built, said once, plainly (Peter, 2026-11-18). */}
       <p style={{ fontSize: '13px', color: 'var(--float-text-secondary)', lineHeight: 1.55, margin: '0 0 20px', padding: '10px 14px', background: 'var(--float-surface-sunken)', borderRadius: 'var(--float-radius-control)' }}>
-        This summary is written by AI from two sources: the parents' monitoring log and your approved session notes.
+        This summary is generated from two sources: the parents' monitoring log and your approved session notes.
         It updates automatically whenever a parent logs a new observation or you add, edit or approve a session note.
-        Use AI Refresh to update it by hand.
+        Use Refresh to update at any time.
       </p>
       {(reportLoading || summaryUpdating) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 0', marginBottom: preliminaryReport ? '12px' : 0 }}>
@@ -1156,7 +1156,7 @@ export default function PatientPage() {
       {!reportLoading && (preliminaryReport ? caseSummarySections : (!summaryUpdating && (
         <p style={{ fontSize: '13px', color: 'var(--float-text-hint)', margin: 0, lineHeight: 1.5 }}>
           {canRefresh
-            ? 'No case summary yet. Press AI Refresh to build it. Nothing is added to the plan automatically — you add situations yourself in the ladder builder.'
+            ? 'No case summary yet. Press Refresh to build it. Nothing is added to the plan automatically — you add situations yourself in the ladder builder.'
             : 'The case summary builds itself once there are 3 monitoring entries or an approved session note.'}
         </p>
       )))}
@@ -1164,7 +1164,7 @@ export default function PatientPage() {
   )
 
   // The whole monitoring section in one panel: a form status strip on top, then the report of
-  // entries. Send, resend and copy link are here; AI Refresh is on the Case Summary tab.
+  // entries. Send, resend and copy link are here; Refresh is on the Case Summary tab.
   const monitoringContent = (
     <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
       <div style={{ padding: '16px 20px' }}>

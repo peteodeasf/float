@@ -16,7 +16,6 @@ RUBRIC_COLUMNS = [
     "dt_plausible",
     "behavior_classification",
     "parental_responses",
-    "treatment_targets",
     "no_fabrication",
     "overall_acceptable",
 ]

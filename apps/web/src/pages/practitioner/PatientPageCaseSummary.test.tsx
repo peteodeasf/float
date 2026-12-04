@@ -15,12 +15,13 @@ vi.mock('../../components/ui/PractitionerNav', () => ({ default: () => null }))
 
 import PatientPage from './PatientPage'
 
-function openTab(tab: string) {
+function openTab(tab: string, preliminaryReport?: object) {
   const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
   qc.setQueryData(['patient', 'pt1'], { id: 'pt1', name: 'Sam Rivera', closed_at: null })
   qc.setQueryData(['plan', 'pt1'], { id: 'plan1', patient_id: 'pt1', status: 'setup', nickname: null })
   // The Chat tab lists each parent's thread; the empty mock above would answer null, not a list.
   qc.setQueryData(['parents', 'pt1'], [])
+  if (preliminaryReport) qc.setQueryData(['formulation', 'pt1'], { id: 'f1', patient_id: 'pt1', preliminary_report: preliminaryReport })
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[`/patients/pt1?tab=${tab}`]}>
@@ -48,4 +49,26 @@ describe('Case Summary', () => {
       expect(screen.queryByRole('heading', { name: 'Case Summary' })).toBeNull()
     },
   )
+
+  // Peter, 2026-12-04: the Treatment targets section only repeated the situations, so it was
+  // removed. A summary saved before then still has them; they must not show.
+  it('does not show treatment targets, even from an older saved summary', async () => {
+    openTab('summary', {
+      situations: [{ name: 'Bedtime / sleeping alone', fear_thermometer: 6 }],
+      parental_responses: [], safety_behaviors: [], safety_section_label: 'Safety & avoidance behaviors',
+      treatment_targets: ['Old target text'], generated_at: '2026-10-14T12:00:00Z',
+    })
+    expect(await screen.findByText('Bedtime / sleeping alone')).toBeTruthy()
+    expect(screen.queryByText(/Treatment targets/i)).toBeNull()
+    expect(screen.queryByText('Old target text')).toBeNull()
+  })
+
+  // Peter, 2026-12-04: parental responses get a hint, as safety and avoidance behaviors do.
+  it('has a hint beside Parental responses', async () => {
+    openTab('summary', {
+      situations: [], parental_responses: ['Orders for her at restaurants'], safety_behaviors: [],
+      safety_section_label: 'Safety & avoidance behaviors', generated_at: '2026-10-14T12:00:00Z',
+    })
+    expect(await screen.findByRole('button', { name: 'Parental responses' })).toBeTruthy()
+  })
 })

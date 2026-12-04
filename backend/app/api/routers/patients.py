@@ -1175,16 +1175,13 @@ The monitoring entries are raw, one-observation-per-row parent narratives. Your 
 
 3. SAFETY_BEHAVIORS — the child's safety behaviors, avoidance behaviors, and rituals. Group by situation where it reads naturally (e.g. "Mistakes in sports: crying, sulking..."). If the presentation is OCD-style (checking, ordering/arranging, contamination/washing, sniffing), set "safety_section_label" to "Rituals"; otherwise set it to "Safety & avoidance behaviors".
 
-4. TREATMENT_TARGETS — the trigger situations to work on, listed from LOWEST to HIGHEST fear thermometer (start with the easiest, for exposure laddering).
-
 Return ONLY valid JSON, no markdown fences, no other text, in exactly this shape:
 
 {
   "situations": [{ "name": "string", "fear_thermometer": 8 }],
   "parental_responses": ["string"],
   "safety_behaviors": ["string"],
-  "safety_section_label": "Safety & avoidance behaviors",
-  "treatment_targets": ["string"]
+  "safety_section_label": "Safety & avoidance behaviors"
 }
 
 Below are three calibration examples showing the depth, structure, and clinical voice expected. Match this level of synthesis.
@@ -1208,13 +1205,7 @@ EXAMPLE — Patrick (health-anxiety / perfectionism presentation):
     "Mistakes in sports: crying, angry physical gestures toward self, sulking.",
     "Observing teammates make errors: yelling at teammates, bossing teammates around (acting like the coach) to prevent more errors."
   ],
-  "safety_section_label": "Safety & avoidance behaviors",
-  "treatment_targets": [
-    "Imperfect performance by other team members",
-    "Health problems (minor injury, concussion)",
-    "Imperfect performance in sports",
-    "Experiencing physiological sensations (racing heart, shortness of breath, chest pressure, dizziness)"
-  ]
+  "safety_section_label": "Safety & avoidance behaviors"
 }
 
 EXAMPLE — Maya (math/performance anxiety):
@@ -1231,11 +1222,7 @@ EXAMPLE — Maya (math/performance anxiety):
     "Avoidance / refusal of math tasks.",
     "Asks parents to sit with her when she attempts math."
   ],
-  "safety_section_label": "Safety & avoidance behaviors",
-  "treatment_targets": [
-    "Bedtime / sleeping alone",
-    "Math problems (homework, class, tutoring)"
-  ]
+  "safety_section_label": "Safety & avoidance behaviors"
 }
 
 EXAMPLE — Kemp (OCD-style presentation):
@@ -1259,13 +1246,7 @@ EXAMPLE — Kemp (OCD-style presentation):
     "Ordering and arranging.",
     "Avoidance."
   ],
-  "safety_section_label": "Rituals",
-  "treatment_targets": [
-    "Leave house for the day",
-    "Pack gym bag before games",
-    "Cleaning lady dusts his shelves and cleans his room",
-    "Family activities, especially on school days/nights"
-  ]
+  "safety_section_label": "Rituals"
 }
 """
 

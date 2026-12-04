@@ -101,7 +101,7 @@ parent's form) to save some entries, then section 10.
 ## 10. Analyze with AI (Case Summary tab)
 **Needs:** at least 4 entries saved through the parent's form (P1), about different situations.
 - [ ] With fewer than 3 entries → no button, and a message saying to add at least 3.
-- [ ] With 3 or more → Analyze with AI → "Analyzing…" → a summary with Situations, Parental responses, Safety & avoidance behaviors, Treatment targets, and the date.
+- [ ] With 3 or more → Analyze with AI → "Analyzing…" → a summary with Situations, Parental responses, Safety & avoidance behaviors, and the date.
 - [ ] Every situation in the summary is something the parent actually logged. Report any the parent never mentioned.
 - [ ] Fear Levels in the summary match what the parent gave.
 - [ ] Add another entry → the hint says there are new observations. Re-analyze → updated.

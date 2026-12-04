@@ -12,7 +12,6 @@ export interface MergedSummary {
   situations: SummarySituation[]
   parentalResponses: SummaryItem[]
   safetyBehaviors: SummaryItem[]
-  treatmentTargets: SummaryItem[]
   /** Other points from sessions, and comments that match no item. */
   notes: SummaryItem[]
 }
@@ -33,7 +32,6 @@ export function mergeCaseSummary(report: PreliminaryReport): MergedSummary {
   const situations: SummarySituation[] = (report.situations ?? []).map(s => ({ ...item(s.name), fear: s.fear_thermometer }))
   const parentalResponses = (report.parental_responses ?? []).map(t => item(t))
   const safetyBehaviors = (report.safety_behaviors ?? []).map(t => item(t))
-  const treatmentTargets = (report.treatment_targets ?? []).map(t => item(t))
   const notes: SummaryItem[] = []
 
   for (const a of sessions) {
@@ -46,7 +44,7 @@ export function mergeCaseSummary(report: PreliminaryReport): MergedSummary {
 
   // A comment sits under the item it is about. If that item's wording is not found, the comment is
   // kept as a note rather than lost.
-  const everything = [...situations, ...parentalResponses, ...safetyBehaviors, ...treatmentTargets, ...notes]
+  const everything = [...situations, ...parentalResponses, ...safetyBehaviors, ...notes]
   for (const a of sessions) {
     const from = sessionLabel(a.session_date)
     for (const c of a.comments ?? []) {
@@ -56,7 +54,7 @@ export function mergeCaseSummary(report: PreliminaryReport): MergedSummary {
     }
   }
 
-  // Lowest Fear Level first, as the treatment targets are ordered. A situation with no number goes last.
+  // Lowest Fear Level first. A situation with no number goes last.
   situations.sort((a, b) => (a.fear ?? Infinity) - (b.fear ?? Infinity))
-  return { situations, parentalResponses, safetyBehaviors, treatmentTargets, notes }
+  return { situations, parentalResponses, safetyBehaviors, notes }
 }
