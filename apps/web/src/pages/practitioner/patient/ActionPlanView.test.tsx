@@ -74,7 +74,7 @@ describe('Print / Save PDF', () => {
   // "Draft · not shared", not at the bottom of the card.
   it('says on the title row that an exposure needs setting up', async () => {
     view('draft', item({}))
-    const status = await screen.findByText('Set up each exposure to share it.')
+    const status = await screen.findByText('Set up exposures to share.')
     expect(status.parentElement).toHaveTextContent('Draft · not shared')
     expect(screen.queryByText(/can't see this yet/)).toBeNull()
   })
