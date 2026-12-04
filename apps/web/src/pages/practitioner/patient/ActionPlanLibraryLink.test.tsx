@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import type { ActionPlan, ActionPlanItem } from '../../../api/action_plans'
@@ -68,6 +68,25 @@ describe('the plan editor, kept short (Peter, 2026-12-03)', () => {
     expect(screen.getAllByRole('button', { name: '+ Note' })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: '+ Note' }))
     expect(screen.getByLabelText('Note for the patient')).toHaveValue('')
+  })
+
+  // Peter, 2026-12-04: a line in Parent work is for the parent, so its note is too.
+  it("says the note is for the parent on a Parent work line", async () => {
+    edit(tool({ id: 'a', parent_only: true }))
+    fireEvent.click(await screen.findByRole('button', { name: '+ Note' }))
+    expect(screen.getByPlaceholderText('Add a note for the parent')).toBeVisible()
+  })
+
+  // Peter, 2026-12-04: × asks first, as removing a rung on the ladder does.
+  it('asks before taking a line out', async () => {
+    edit(tool({ id: 'a' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove The worry hill' }))
+    const asking = screen.getByText('Remove?').parentElement!
+    fireEvent.click(within(asking).getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('The worry hill')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove The worry hill' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }))
+    expect(screen.queryByText('The worry hill')).toBeNull()
   })
 
   it('adds a tool from one button: the Library pages, then a page\'s examples', async () => {
