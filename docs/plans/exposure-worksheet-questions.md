@@ -58,6 +58,11 @@ Setup, in order (child app one screen at a time; clinician session sheet all on 
 Question 6 is shortened from her wording ("without doing avoidance/safety behaviors or rituals")
 because question 5 has just listed them (Peter, 2026-11-24).
 
+Question 5 in the app now reads "Which of these safety or avoidance behaviors or rituals might come
+up?" (Peter, 2026-12-04). The choices under it are the behaviors from the ladder, written about the
+child ("Says their stomach hurts and cries in the car"), so a question addressed to "you" did not
+match them. For the Dr. Walker review queue: this changes her worksheet's wording.
+
 Debrief, in order:
 
 | # | Question | Answer | Stored in |

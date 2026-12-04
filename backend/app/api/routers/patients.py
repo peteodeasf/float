@@ -1701,7 +1701,7 @@ async def get_behavior_detail(
         }
 
     # The safety and avoidance behaviors and rituals on this situation, for the setup question
-    # "Which safety or avoidance behaviors or rituals might you want to do?". The child's own plan
+    # "Which of these safety or avoidance behaviors or rituals might come up?". The child's own plan
     # only: the situation was checked against their plan above, and the ladder payload already
     # gives the child these same rows. docs/plans/exposure-worksheet-questions.md
     safety_behaviors: list[str] = []

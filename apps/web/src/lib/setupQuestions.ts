@@ -14,7 +14,9 @@ export type SetupKey = 'fear' | 'know' | 'believe' | 'level' | 'safety' | 'confi
 /**
  * The order the child meets them: Dr. Walker's exposure worksheet, in her words with "you" for "I",
  * then when. "Fear Level" stays our name for her Fear Thermometer/SUDS. The confidence question is
- * shortened because the one before it has just listed the behaviors (Peter, 2026-11-24).
+ * shortened because the one before it has just listed the behaviors (Peter, 2026-11-24). The safety
+ * question is worded to fit the behaviors it lists, which are written about the child ("Says their
+ * stomach hurts…"), not to the child (Peter, 2026-12-04).
  * docs/plans/exposure-worksheet-questions.md
  */
 export const SETUP_ORDER: SetupKey[] = ['fear', 'know', 'believe', 'level', 'safety', 'confident', 'when']
@@ -24,7 +26,7 @@ export const QUESTION: Record<SetupKey, string> = {
   know: 'How will you know if this happens?',
   believe: 'How strongly do you believe your prediction is correct?',
   level: 'What will your Fear Level be?',
-  safety: 'Which safety or avoidance behaviors or rituals might you want to do?',
+  safety: 'Which of these safety or avoidance behaviors or rituals might come up?',
   confident: 'How confident do you feel that you can do the exposure without doing them?',
   when: 'When will you do it?',
 }
@@ -35,7 +37,7 @@ export const ANSWERED_AS: Record<SetupKey, string> = {
   know: "How you'll know",
   believe: 'How strongly you believe it',
   level: 'Expected Fear Level',
-  safety: 'Safety behaviors you might want to do',
+  safety: 'Safety behaviors that might come up',
   confident: 'How confident you feel',
   when: "When you'll do it",
 }

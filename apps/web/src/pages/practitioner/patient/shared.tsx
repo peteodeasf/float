@@ -22,8 +22,8 @@ export const BEHAVIOR_TYPE_COMBINATION = 'combination'
 export const BEHAVIOR_TYPE_SAFETY = 'safety'
 export const BEHAVIOR_TYPE_AVOIDANCE = 'avoidance'
 export const BEHAVIOR_TYPE_RITUAL = 'ritual'
-// What the exposure setup question "Which safety or avoidance behaviors or rituals might you want
-// to do?" offers. Same as SAFETY_QUESTION_TYPES in backend/app/core/behavior_types.py, old spellings
+// What the exposure setup question "Which of these safety or avoidance behaviors or rituals might
+// come up?" offers. Same as SAFETY_QUESTION_TYPES in backend/app/core/behavior_types.py, old spellings
 // included; the child's app gets the backend's list.
 export const SAFETY_QUESTION_TYPES: ReadonlySet<string> = new Set([
   BEHAVIOR_TYPE_SAFETY, BEHAVIOR_TYPE_AVOIDANCE, BEHAVIOR_TYPE_RITUAL, 'safety_behavior', 'safety_seeking',
