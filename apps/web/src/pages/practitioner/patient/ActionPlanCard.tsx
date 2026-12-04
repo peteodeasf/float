@@ -417,10 +417,26 @@ function EditableText({ value, label, placeholder, onChange, small }: {
   )
 }
 
+/** The × on a line. It asks first, in place, as removing a rung on the ladder does (FlatLadder.tsx):
+ *  the × sat one stray click from taking a line out (Peter, 2026-12-04). */
+function RemoveLine({ label, onRemove }: { label: string; onRemove: () => void }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) return <button aria-label={`Remove ${label}`} title="Remove" onClick={() => setAsking(true)} style={removeBtn}>×</button>
+  return (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, whiteSpace: 'nowrap' }}>
+      <span style={{ fontSize: 11, color: 'var(--float-text-secondary)' }}>Remove?</span>
+      <button onClick={onRemove} style={btn('danger', 'sm')}>Yes, remove</button>
+      <button onClick={() => setAsking(false)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 11, color: 'var(--float-text-secondary)' }}>Cancel</button>
+    </span>
+  )
+}
+
 /** One line on the plan: what it is, what sits beside it, and its note. The note is a "+ Note" link
  *  until there is one; then it is one gray line, clicked to change. */
-function LineRow({ title, aside, below, note, onNote, remove }: {
+function LineRow({ title, aside, below, note, onNote, remove, forParent }: {
   title: ReactNode; aside?: ReactNode; below?: ReactNode; note?: string | null; onNote?: (v: string) => void; remove: ReactNode
+  /** A line in Parent work: its note is for the parent (Peter, 2026-12-04). */
+  forParent?: boolean
 }) {
   const [noting, setNoting] = useState(false)
   const hasNote = !!(note ?? '').trim()
@@ -430,11 +446,12 @@ function LineRow({ title, aside, below, note, onNote, remove }: {
         <div style={{ flex: 1, minWidth: 0 }}>{title}</div>
         {aside}
         {onNote && !hasNote && !noting && <button onClick={() => setNoting(true)} style={linkBtn}>+ Note</button>}
-        {remove}
+        {/* Set apart from + Note, so a click meant for one does not land on the other (Peter, 2026-12-04). */}
+        <span style={{ marginLeft: 24, display: 'flex' }}>{remove}</span>
       </div>
       {below}
       {onNote && (noting
-        ? <input aria-label="Note for the patient" autoFocus value={note ?? ''} placeholder="Add a note for the patient" style={field}
+        ? <input aria-label={`Note for the ${forParent ? 'parent' : 'patient'}`} autoFocus value={note ?? ''} placeholder={`Add a note for the ${forParent ? 'parent' : 'patient'}`} style={{ ...field, marginRight: 40 }}
             onChange={e => onNote(e.target.value)} onBlur={() => setNoting(false)} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setNoting(false) }} />
         : hasNote && (
           <button onClick={() => setNoting(true)} title="Click to change it"
@@ -496,7 +513,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
   /** "Thu, Sat": the days it is scheduled on, inside the plan. */
   const daysOf = (rungId: string) => daysOn(rungId, experiments, startsOn, endsOn)
 
-  const removeX = (d: Draft) => <button aria-label={`Remove ${d.label}`} title="Remove" onClick={() => remove(d.key)} style={removeBtn}>×</button>
+  const removeX = (d: Draft) => <RemoveLine label={d.label} onRemove={() => remove(d.key)} />
   const onNote = (d: Draft) => (v: string) => patch(d.key, { note: v })
   // Rewording keeps the line's link; an example reworded becomes this plan's own words.
   const wording = (d: Draft) => (
@@ -508,7 +525,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
     const page = pageOf(d.tool_id, tools)
     const from = page ? <LibraryLink page={page}>{page.name}</LibraryLink> : d.tool_name
     return (
-      <LineRow key={d.key} title={wording(d)} note={d.note} onNote={onNote(d)} remove={removeX(d)}
+      <LineRow key={d.key} title={wording(d)} note={d.note} onNote={onNote(d)} remove={removeX(d)} forParent={!!d.parent_only}
         below={(from || d.summary) && (
           <span style={{ fontSize: 12.5, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {from}{from && d.summary && ' · '}{d.summary}
@@ -581,7 +598,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
         <Group label="Accommodations">
           <Lines>
             {of(i => i.kind === 'accommodation').map(d => (
-              <LineRow key={d.key} title={<span style={rowTitle}>{d.label}</span>} note={d.note} onNote={onNote(d)} remove={removeX(d)} />
+              <LineRow key={d.key} title={<span style={rowTitle}>{d.label}</span>} note={d.note} onNote={onNote(d)} remove={removeX(d)} forParent />
             ))}
           </Lines>
           {accommodations.length === 0
@@ -602,7 +619,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
         <Group label={`How to support ${childName}`}>
           <Lines>
             {of(i => i.kind === 'parent_instruction').map(d => (
-              <LineRow key={d.key} note={d.note} onNote={onNote(d)} remove={removeX(d)}
+              <LineRow key={d.key} note={d.note} onNote={onNote(d)} remove={removeX(d)} forParent
                 title={<EditableText label={`How to support ${childName}`} value={d.text ?? ''} onChange={v => patch(d.key, { text: v, label: v })} />}
                 aside={
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap' }}>
