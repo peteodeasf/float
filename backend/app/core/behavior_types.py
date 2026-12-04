@@ -67,8 +67,8 @@ LADDER_TYPES = {SCENARIO, COMBINATION}
 #: that an avoidance was words only and never a rung (2026-10-16).
 COMBINATION_OF = frozenset({SAFETY, AVOIDANCE})
 
-#: What the exposure setup question "Which safety or avoidance behaviors or rituals might you want
-#: to do?" offers the child to pick from. The frontend's copy is SAFETY_QUESTION_TYPES in
+#: What the exposure setup question "Which of these safety or avoidance behaviors or rituals might
+#: come up?" offers the child to pick from. The frontend's copy is SAFETY_QUESTION_TYPES in
 #: apps/web/src/pages/practitioner/patient/shared.tsx. docs/plans/exposure-worksheet-questions.md
 SAFETY_QUESTION_TYPES = frozenset({SAFETY, AVOIDANCE, RITUAL, *ALIASES})
 

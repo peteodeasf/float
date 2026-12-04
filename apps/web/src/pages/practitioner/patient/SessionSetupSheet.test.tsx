@@ -48,7 +48,7 @@ describe("the clinician's Set it up", () => {
     open()
     for (const q of ['What are you most worried will happen?', 'How will you know if this happens?',
       'How strongly do you believe your prediction is correct?', 'What will your Fear Level be?',
-      'Which safety or avoidance behaviors or rituals might you want to do?',
+      'Which of these safety or avoidance behaviors or rituals might come up?',
       'How confident do you feel that you can do the exposure without doing them?']) {
       expect(screen.getByText(q)).toBeInTheDocument()
     }

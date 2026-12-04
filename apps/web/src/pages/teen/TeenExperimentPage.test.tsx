@@ -71,7 +71,7 @@ describe("the child's setup", () => {
     expect(screen.getByText('What will your Fear Level be?')).toBeInTheDocument()
     click('Next')
 
-    expect(heading('Which safety or avoidance behaviors or rituals might you want to do?')).toBeInTheDocument()
+    expect(heading('Which of these safety or avoidance behaviors or rituals might come up?')).toBeInTheDocument()
     click('Looks at the floor')
     fireEvent.change(screen.getByLabelText('Add your own'), { target: { value: 'Keeps headphones in' } })
     click('Add')

@@ -62,6 +62,10 @@ page picks up the new summary when it finishes.
 
 ## Dr. Walker review queue
 
+- **The exposure setup question about safety behaviors is reworded.** It now reads "Which of these
+  safety or avoidance behaviors or rituals might come up?" Her worksheet says "Which safety or
+  avoidance behaviors or rituals might you want to do?" The choices are written about the child, so
+  the "you" question did not match them. Peter changed it 2026-12-04.
 - **The Case Summary no longer has a Treatment targets section.** It listed the same situations
   again, easiest first. Peter removed it 2026-12-04. The clinician still sees the situations in
   order of Fear Level. Logged here because it changes what the clinician is shown to work on.

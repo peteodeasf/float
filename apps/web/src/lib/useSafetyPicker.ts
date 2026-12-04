@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 /**
- * The setup question "Which safety or avoidance behaviors or rituals might you want to do?": the
+ * The setup question "Which of these safety or avoidance behaviors or rituals might come up?": the
  * behaviors on the child's plan to pick from, plus any typed in. Shared by the child's setup and
  * the clinician's session sheet; each draws its own chips. docs/plans/exposure-worksheet-questions.md
  */
