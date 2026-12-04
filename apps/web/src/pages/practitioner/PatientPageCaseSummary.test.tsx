@@ -62,4 +62,13 @@ describe('Case Summary', () => {
     expect(screen.queryByText(/Treatment targets/i)).toBeNull()
     expect(screen.queryByText('Old target text')).toBeNull()
   })
+
+  // Peter, 2026-12-04: parental responses get a hint, as safety and avoidance behaviors do.
+  it('has a hint beside Parental responses', async () => {
+    openTab('summary', {
+      situations: [], parental_responses: ['Orders for her at restaurants'], safety_behaviors: [],
+      safety_section_label: 'Safety & avoidance behaviors', generated_at: '2026-10-14T12:00:00Z',
+    })
+    expect(await screen.findByRole('button', { name: 'Parental responses' })).toBeTruthy()
+  })
 })

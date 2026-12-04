@@ -355,6 +355,10 @@ export const INFO = {
     title: 'Fear Level',
     body: `How frightening a situation feels, 1 to 10. In the parent meeting these are the parents' estimates; ${first(d.childName)} gives their own later. The ladder starts with the lowest.`,
   }),
+  parentalResponses: (d: Pick<GuideInput, 'childName'>) => ({
+    title: 'Parental responses',
+    body: `What the parents do when ${first(d.childName)} is anxious, such as reassuring, staying close, changing plans or letting ${first(d.childName)} avoid. These are the accommodations the plan works on reducing.`,
+  }),
   safetyAvoidance: () => ({
     title: 'Safety or avoidance?',
     body: 'Avoidance: the child stays out of the situation. Safety behavior: the child goes in, but does something to feel safer. Float treats both the same: the situation without the behavior becomes a rung.',

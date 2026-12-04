@@ -1111,7 +1111,8 @@ export default function PatientPage() {
           </div>
         </div>
       )}
-      <ReportSection label="Parental responses" items={summary.parentalResponses} />
+      <ReportSection label="Parental responses" items={summary.parentalResponses}
+        info={<InfoDot {...INFO.parentalResponses(guideInput)} align="left" />} />
       <ReportSection label={preliminaryReport.safety_section_label || 'Safety & avoidance behaviors'} items={summary.safetyBehaviors}
         info={<InfoDot {...INFO.safetyAvoidance()} align="left" />} />
       <ReportSection label="Notes from sessions" items={summary.notes} />
