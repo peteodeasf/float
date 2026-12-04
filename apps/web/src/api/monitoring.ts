@@ -162,13 +162,12 @@ export interface PreliminaryReport {
   parental_responses: string[]
   safety_behaviors: string[]
   safety_section_label: string
-  treatment_targets: string[]
   /** Set by monitoring analysis only. Missing when only sessions have been analyzed. */
   generated_at?: string
   session_additions?: SessionAddition[]
 }
 
-/** AI Refresh: the monitoring analysis, plus any approved session note not in the summary yet. */
+/** Refresh: the monitoring analysis, plus any approved session note not in the summary yet. */
 export const generatePreliminaryReport = async (patientId: string): Promise<PreliminaryReport> => {
   const response = await apiClient.post(`/patients/${patientId}/monitoring/preliminary-report`)
   return response.data

@@ -59,7 +59,6 @@ def empty_report() -> dict:
         "parental_responses": [],
         "safety_behaviors": [],
         "safety_section_label": "Safety & avoidance behaviors",
-        "treatment_targets": [],
     }
 
 
@@ -95,7 +94,6 @@ def summary_as_text(report: dict | None) -> str:
     section("Parental responses", all_items(report, "parental_responses"))
     section(report.get("safety_section_label") or "Safety & avoidance behaviors",
             all_items(report, "safety_behaviors"))
-    section("Treatment targets", report.get("treatment_targets") or [])
     section("Notes from earlier sessions", all_items(report, "notes"))
     return "\n".join(lines).strip()
 

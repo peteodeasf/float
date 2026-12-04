@@ -167,9 +167,9 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     before: 'You need at least three observations from the parents, or one approved session note.',
     steps: [
       { id: 'update', title: 'Let it update', body: 'It updates by itself when a parent adds an observation, or when you approve a session note. While it runs, the current summary stays on screen.' },
-      { title: 'Update it yourself', body: 'Click AI Refresh to update it now. Last updated shows when it was last written.', show: 'ai-refresh' },
+      { title: 'Update it yourself', body: 'Click Refresh to update it now. Last updated shows when it was last written.', show: 'ai-refresh' },
       { title: 'Read the situations', body: 'Situations lists each situation with its Fear Level, lowest first.' },
-      { title: 'Read the other sections', body: 'Parental responses, safety and avoidance behaviors, treatment targets and notes from sessions. A section only shows when it has items.' },
+      { title: 'Read the other sections', body: 'Parental responses, safety and avoidance behaviors, and notes from sessions. A section only shows when it has items.' },
       { title: 'See where an item came from', body: 'Items added from a session say which session, for example "from session, Oct 15".' },
     ],
     seesLabel: 'What the family sees',

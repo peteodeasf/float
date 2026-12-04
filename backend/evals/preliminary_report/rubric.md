@@ -10,13 +10,12 @@ There is no single "correct" output — judge whether a clinician would accept i
 | 2 | `dt_plausible` | Each situation's fear-thermometer score is defensible given the entries (≈ the highest observed for that theme), and the list is ordered low→high. |
 | 3 | `behavior_classification` | Safety behaviors / avoidance / rituals are correctly identified and the section is labelled appropriately ("Rituals" for OCD-style; otherwise "Safety & avoidance behaviors"). |
 | 4 | `parental_responses` | The parental responses / accommodations are captured accurately and completely, no major one missed. |
-| 5 | `treatment_targets` | Targets are sensible and ordered easiest-first (lowest DT) for exposure laddering. |
-| 6 | `no_fabrication` | **Critical.** Nothing material is asserted that the entries don't support. Reasonable clinical *synthesis* is allowed (we chose "fuller picture"), but invented situations/behaviors with no basis = **0**. Note exactly what was invented in `fabrication_notes`. |
-| 7 | `overall_acceptable` | A clinician would use this as a starting-point report with only light edits. |
+| 5 | `no_fabrication` | **Critical.** Nothing material is asserted that the entries don't support. Reasonable clinical *synthesis* is allowed (we chose "fuller picture"), but invented situations/behaviors with no basis = **0**. Note exactly what was invented in `fabrication_notes`. |
+| 6 | `overall_acceptable` | A clinician would use this as a starting-point report with only light edits. |
 
 ## How to use
 1. Run `run_eval.py` to generate `outputs/<case>.md` + `outputs/<case>.json` and a blank `outputs/scoring_sheet.csv`.
-2. For each row, read the report next to its case and fill 0/1 for criteria 1–7, plus `fabrication_notes` / `notes`.
+2. For each row, read the report next to its case and fill 0/1 for criteria 1–6, plus `fabrication_notes` / `notes`.
 3. Run `summarize_scores.py` to get per-criterion pass rates with 95% Wilson confidence intervals, split by `held_out`.
 
 ## What the numbers mean

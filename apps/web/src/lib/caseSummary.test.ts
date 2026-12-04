@@ -7,7 +7,6 @@ const MONITORING: PreliminaryReport = {
   parental_responses: ["Lets her sleep in the parents' room"],
   safety_behaviors: ['Asks a parent to stay until she falls asleep'],
   safety_section_label: 'Safety & avoidance behaviors',
-  treatment_targets: ['Bedtime / sleeping alone'],
   generated_at: '2026-10-14T12:00:00Z',
 }
 
@@ -69,10 +68,9 @@ describe('mergeCaseSummary', () => {
   // A summary built from sessions only has empty monitoring sections.
   it('works with sessions and no monitoring analysis', () => {
     const s = mergeCaseSummary({
-      situations: [], parental_responses: [], safety_behaviors: [], treatment_targets: [],
+      situations: [], parental_responses: [], safety_behaviors: [],
       safety_section_label: 'Safety & avoidance behaviors', session_additions: [SESSION],
     })
     expect(s.situations).toHaveLength(2)
-    expect(s.treatmentTargets).toEqual([])
   })
 })

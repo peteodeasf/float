@@ -53,7 +53,7 @@ describe('Session notes and the Case Summary', () => {
 
   it('says when an approved note was added to the Case Summary', async () => {
     openSessionsTab({
-      situations: [], parental_responses: [], safety_behaviors: [], treatment_targets: [],
+      situations: [], parental_responses: [], safety_behaviors: [],
       safety_section_label: 'Safety & avoidance behaviors',
       session_additions: [{ session_note_id: 'n1', session_date: '2026-10-15', analyzed_at: '2026-10-21T12:00:00Z',
         situations: [], parental_responses: [], safety_behaviors: [], comments: [], notes: [] }],
@@ -62,10 +62,10 @@ describe('Session notes and the Case Summary', () => {
   })
 })
 
-describe('AI Refresh', () => {
+describe('Refresh', () => {
   it('is what the Case Summary button is called', async () => {
     openSessionsTab(null, 'summary')
-    expect(await screen.findByRole('button', { name: 'AI Refresh' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Refresh' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /analyze/i })).toBeNull()
     expect(screen.getByText(/updates automatically whenever a parent logs a new observation/)).toBeTruthy()
   })
