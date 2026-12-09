@@ -125,10 +125,10 @@ async def delete_patient_and_account(db: AsyncSession, patient_id: uuid.UUID) ->
     )).scalar()
     if user_id is None:
         return False
-    delete_account = await _account_is_only_this_patient(db, user_id, patient_id)
+    remove_login = await _account_is_only_this_patient(db, user_id, patient_id)
     fks = await _foreign_keys(db)
     await _delete_rows(db, fks, "patient_profiles", "id = :pid", {"pid": patient_id})
-    if delete_account:
+    if remove_login:
         await _delete_rows(db, fks, "users", "id = :uid", {"uid": user_id})
     else:
         other_profiles = (await db.execute(
@@ -137,4 +137,20 @@ async def delete_patient_and_account(db: AsyncSession, patient_id: uuid.UUID) ->
         if not other_profiles:
             await db.execute(text("DELETE FROM user_roles WHERE user_id = :uid AND role = 'patient'"),
                              {"uid": user_id})
+    return True
+
+
+async def delete_parent_account(db: AsyncSession, user_id: uuid.UUID) -> bool:
+    """Delete a parent's login and everything that points at it, like the demo reset's parents
+    (app/demo/reset.py). Deletes nothing and returns False if the login is also anything else: a
+    clinician's or manager's account would reach their patients. Does not commit."""
+    other_use = (await db.execute(text("""
+        SELECT EXISTS (SELECT 1 FROM user_roles WHERE user_id = :uid AND role <> 'parent')
+            OR EXISTS (SELECT 1 FROM practitioner_profiles WHERE user_id = :uid)
+            OR EXISTS (SELECT 1 FROM practice_manager_profiles WHERE user_id = :uid)
+            OR EXISTS (SELECT 1 FROM patient_profiles WHERE user_id = :uid)
+    """), {"uid": user_id})).scalar()
+    if other_use:
+        return False
+    await _delete_rows(db, await _foreign_keys(db), "users", "id = :uid", {"uid": user_id})
     return True

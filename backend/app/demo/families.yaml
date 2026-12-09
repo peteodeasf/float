@@ -1,0 +1,610 @@
+# The two demo families for the clinician demo. Peter edits this file; the code that writes it is
+# backend/app/demo/reset.py. The Reset demo button in the admin dashboard deletes the demo
+# practice's patients and builds these again.
+#
+# How dates work
+#   days_ago: 18   18 days before the day of the reset. 0 is the day of the reset.
+#   day: 1         a day of the earlier action plan. Day 1 is 14 days before the reset, day 14 the
+#                  day before it.
+#
+# Fear Levels are 0-10. A range is written [low, high]; one number is written on its own.
+# Belief is Belief in Prediction, 0-100.
+#
+# Spelling is American: Mom, behavior, color.
+#
+# Names in one place must match names in another:
+#   - a monitoring entry's `situation` is one of the family's situation names, or one of
+#     `situations_left_as_suggestions`;
+#   - a rung's `situation`, and an earlier-plan accommodation, use the names given here.
+
+families:
+
+# ── Separation anxiety, 10 ──────────────────────────────────────────────────────────────────────
+- key: separation
+  child: {name: Lily Carter, age: 10, gender: Female}
+  parent: {name: Rachel Carter, label: Mom, phone: "(555) 201-4417"}
+  nickname: The Worry Monster
+
+  situations:
+  - name: Bedtime
+    fear: [6, 8]
+    behaviors:
+    - {name: Asks Mom to stay in her room until she falls asleep, type: safety}
+    - {name: Comes to her parents' room in the night, type: safety}
+    - {name: Keeps the hall light on and her door open, type: safety}
+    accommodations:
+    # child: the child's own Fear Level if Mom stopped. Leave it out where the child has not rated it.
+    - {name: Lying with her until she falls asleep, fear: [6, 7], child: [7, 8]}
+    - {name: Letting her sleep in our bed when she wakes at night, fear: [7, 8], child: [8, 9]}
+  - name: School drop-off
+    fear: [7, 8]
+    behaviors:
+    - {name: Holds on to Mom at the school gate, type: safety}
+    - {name: Says she has a stomach ache so she can stay home, type: avoidance}
+    accommodations:
+    - name: Walking her into class
+      fear: [5, 6]
+      child: [6, 6]
+      parent_note: We only do this on Mondays, does that still count?
+    - {name: Waiting in the parking lot until the bell rings, fear: [4, 5], child: [5, 5]}
+  - name: Parents going out
+    fear: [5, 7]
+    behaviors:
+    - {name: Texts over and over asking when her parents will be home, type: safety}
+    - {name: Begs her parents not to go, type: avoidance}
+    accommodations:
+    - {name: "Answering every \"when are you coming home?\" text", fear: [5, 6], child: [6, 7]}
+    - {name: Cancelling evenings out, fear: [7, 8], child: [8, 8]}
+  - name: Sleepovers
+    fear: [8, 9]
+    behaviors:
+    - {name: Turns down sleepover invitations, type: avoidance}
+    - {name: Asks to be picked up before bedtime, type: safety}
+    accommodations:
+    - {name: Picking her up before bedtime at sleepovers, fear: [7, 8], child: [8, 8]}
+    - {name: Saying no to sleepover invitations for her, fear: [8, 9]}
+
+  # "From monitoring — tap to add" on the Accommodations tab. Left off the plan for the live demo:
+  # one to tap, one spare. Each is under a situation above.
+  accommodations_left_as_suggestions:
+  - {situation: School drop-off, name: Calling the school office to check on her at lunch}
+  - {situation: Parents going out, name: Calling her from the restaurant to say goodnight}
+
+  # A situation the monitoring log mentions that is not on the plan, so "Show suggested
+  # situations" in the ladder editor has something in it.
+  situations_left_as_suggestions:
+  - {name: Mom running errands without her, fear: 5}
+
+  # The ladder, easiest first. Rungs 1 and 2 have a downward arrow; the rest have none, so the
+  # arrow can be done live on rung 3 or 4.
+  rungs:
+  - name: Mom leaves the room for 5 minutes at bedtime
+    situation: Bedtime
+    fear: 3
+    arrow:
+      belief: 85
+      steps:
+      - {q: "What are you worried will happen when Mom leaves the room?", a: "She won't come back."}
+      - {q: "What would happen if she didn't come back?", a: "I'd be all alone in the dark."}
+      - {q: "And if you were alone in the dark, what would be the worst part?", a: "Something bad happened to her and nobody would come."}
+      feared_outcome: Mom won't come back because something bad happened to her, and I'll be all alone.
+  - name: Fall asleep with Mom checking in every 10 minutes
+    situation: Bedtime
+    fear: 5
+    arrow:
+      belief: 80
+      steps:
+      - {q: "What are you worried will happen if Mom only checks on you every 10 minutes?", a: "I'll get really scared while she's gone."}
+      - {q: "What would happen if you got really scared?", a: "I'd start crying and I couldn't stop."}
+      - {q: "And if you couldn't stop crying?", a: "I'd never fall asleep and I'd be too tired for school."}
+      feared_outcome: I'll get so scared that I can't stop crying, and I won't sleep at all.
+  - {name: Walk into class alone from the gate, situation: School drop-off, fear: 6}
+  - {name: Parents go out for an hour with no texting, situation: Parents going out, fear: 7}
+  - {name: Fall asleep alone, situation: Bedtime, fear: 8}
+  - {name: Sleepover at a friend's house, situation: Sleepovers, fear: 9}
+
+  # The parent's monitoring log, newest last. `said` makes it a Tap & Talk entry: what the parent
+  # said out loud, which Float wrote up as the entry.
+  monitoring:
+  - days_ago: 20
+    situation: Bedtime
+    child: Cried at lights out and asked me not to leave. Got out of bed three times.
+    parent: Lay down with her until she was asleep, about 40 minutes.
+    fear: 7
+  - days_ago: 19
+    situation: School drop-off
+    child: Said her stomach hurt in the car and asked to go home.
+    parent: Told her she was going to school, then walked her all the way to her classroom.
+    fear: 7
+    said: "So this morning in the car Lily said her tummy hurt again and could she please go home. I said no, you're going to school, but then I ended up walking her right into her classroom because she wouldn't let go of me. I'd say she was about a 7."
+  - days_ago: 18
+    situation: Bedtime
+    child: Cried, asked me to stay, came to our room at 2am.
+    parent: Lay with her until she was asleep. Let her get in our bed at 2am.
+    fear: 7
+  - days_ago: 16
+    situation: Parents going out
+    child: Begged us not to go to a friend's birthday dinner. Cried at the door.
+    parent: We cancelled and stayed home.
+    fear: 8
+  - days_ago: 15
+    situation: Mom running errands without her
+    child: Wanted to come with me to the grocery store. Followed me to the car.
+    parent: Took her with me.
+    fear: 5
+    said: "Quick one. I just needed to run to the grocery store and Lily wanted to come, she followed me out to the car in her socks. I just took her. Maybe a 5."
+  - days_ago: 13
+    situation: Bedtime
+    child: Asked me to stay. Called for me twice after I left the room.
+    parent: Stayed in the room for 5 minutes, then left like we planned. Went back once.
+    fear: 6
+  - days_ago: 11
+    situation: School drop-off
+    child: Held on at the gate, stomach ache.
+    parent: Walked her into class.
+    fear: 8
+  - days_ago: 10
+    situation: Sleepovers
+    child: Was invited to a sleepover. Said she didn't want to go and got upset when I asked why.
+    parent: Texted the other mom and said she couldn't make it.
+    fear: 9
+    said: "Lily got invited to Emma's sleepover on Saturday. The second I mentioned it she said no, and when I asked why she got really upset, like an 8 or a 9. I just texted Emma's mom that she can't come."
+  - days_ago: 8
+    situation: School drop-off
+    child: Grabbed my arm at the gate and asked me to come in.
+    parent: Said goodbye at the gate and left. She went in with her teacher.
+    fear: 7
+  - days_ago: 6
+    situation: Bedtime
+    child: Got upset when I said I'd check in every 10 minutes instead of staying.
+    parent: Checked in every 10 minutes. She was asleep after the third check.
+    fear: 6
+  - days_ago: 4
+    situation: Parents going out
+    child: Texted 9 times asking when we'd be home.
+    parent: Answered every text, came home early.
+    fear: 6
+    said: "We went out to dinner tonight, first time in ages. Lily texted me nine times asking when we'd be home. I answered every single one and we came home early. Probably a 6."
+  - days_ago: 3
+    situation: Mom running errands without her
+    child: Asked where I was going and when I'd be back. Waited by the window.
+    parent: Told her I'd be back in 20 minutes and called her from the store.
+    fear: 4
+  - days_ago: 2
+    situation: Bedtime
+    child: Came to our room at 1am and asked to get in our bed.
+    parent: Let her sleep in our bed.
+    fear: 5
+    said: "Last night she came in at about one in the morning and asked to get in with us. I was so tired I just let her. She wasn't too bad, maybe a 5."
+
+  # The Case Summary tab, as the monitoring analysis would have written it. Written by hand so it
+  # matches the entries above. When a new entry arrives in the demo, the analysis rewrites this.
+  case_summary:
+    situations:
+    - {name: Sleepovers, fear: 9}
+    - {name: School drop-off, fear: 8}
+    - {name: Parents going out, fear: 8}
+    - {name: Bedtime, fear: 7}
+    - {name: Mom running errands without her, fear: 5}
+    parental_responses:
+    - Lies with Lily until she falls asleep at bedtime
+    - Lets Lily sleep in the parents' bed when she wakes in the night
+    - Walks Lily into her classroom at drop-off
+    - Answers every text when out, and comes home early
+    - Cancelled an evening out when Lily cried at the door
+    - Turned down a sleepover invitation for Lily
+    - Takes Lily along on errands
+    - "Held firm twice: said goodbye at the school gate, and checked in every 10 minutes at bedtime instead of staying"
+    safety_behaviors:
+    - "Bedtime: asks Mom to stay, gets out of bed, comes to the parents' room at night"
+    - "School drop-off: holds on at the gate, stomach aches, asks to go home"
+    - "Parents going out: begs them not to go, texts over and over"
+    - "Sleepovers: says no to invitations"
+    - "Errands: follows Mom to the car, waits by the window"
+
+  # The session before the earlier action plan. Already approved and already in the case summary.
+  approved_note:
+    days_ago: 14
+    participants: [parent, patient]
+    tags: [Weekly]
+    content: |
+      What was covered
+      Reviewed two weeks of monitoring with Rachel and Lily. Explained how worry grows when we avoid, and how it shrinks when we stay. Built the ladder together, starting at bedtime.
+
+      Situations and exposures
+      Bedtime is the hardest night-to-night problem. Lily rated Mom leaving the room for 5 minutes at 3 and falling asleep with check-ins every 10 minutes at 5. Did the downward arrow on both. Belief that Mom won't come back is about 85%.
+
+      Accommodations
+      Rachel lies with Lily until she falls asleep most nights and answers every text when she is out. Agreed to stop answering texts after the first one, and to stop lying down at bedtime.
+
+      Agreed for the week
+      Mom leaves the room for 5 minutes at bedtime every night. Check-ins every 10 minutes start in week two. Reward: Lily picks the Friday movie.
+
+      To follow up
+      School drop-off is next once bedtime is going well.
+    # What the case summary took from it, under "from session".
+    summary_additions:
+      parental_responses:
+      - Agreed to stop answering texts after the first one
+      safety_behaviors:
+      - Asks for the hall light on and the door open
+      notes:
+      - Lily believes about 85% that Mom won't come back if she leaves the room.
+
+  # The session recorded before the demo. Left as a draft for "Approve note" live.
+  draft_note:
+    participants: [parent, patient]
+    tags: [Weekly]
+    content: |
+      What was covered
+      Two-week check-in on the bedtime plan with Rachel and Lily. Lily did Mom leaving the room on most nights and started the 10-minute check-ins. Planned the next step, school drop-off.
+
+      Situations and exposures
+      Mom leaving the room went from a Fear Level of 6 to about 2. Lily found one night of check-ins too hard. New: Lily checks Mom's phone location on the family tablet when her parents are out, sometimes every few minutes.
+
+      Accommodations
+      Rachel answered most texts but not all. She has stopped lying down at bedtime. Rachel shares her location with Lily so she can check it.
+
+      Agreed for the week
+      Walk into class alone from the gate. Rachel will turn off location sharing on evenings out.
+
+      To follow up
+      Whether checking the location stops when sharing is off.
+    # Who is speaking, in order. Speakers: Clinician, Parent, Child.
+    transcript:
+    - {who: Clinician, says: "Hi Lily, hi Rachel. Come on in. So it's been two weeks since we made the bedtime plan. Lily, do you want to tell me how it went, or should Mom start?"}
+    - {who: Child, says: "I can tell. Mom left the room every night for five minutes. Well, almost every night."}
+    - {who: Clinician, says: "Almost every night. That's a lot of practice. What happened on the nights you didn't?"}
+    - {who: Parent, says: "We had one night where we just forgot, we got home late from swim. And then one night I think I was on a work call."}
+    - {who: Clinician, says: "That's okay. Missing a night or two happens. Lily, the first night, how scary was it when Mom walked out?"}
+    - {who: Child, says: "Like a six. Maybe a seven. I thought she wasn't going to come back."}
+    - {who: Clinician, says: "And did she come back?"}
+    - {who: Child, says: "Yeah. Every time. She came back after five minutes."}
+    - {who: Clinician, says: "So the worry said she wouldn't come back, and she came back every time. How scary is it now when she leaves the room?"}
+    - {who: Child, says: "Like a two. It's kind of boring now."}
+    - {who: Clinician, says: "Boring is great. Boring means your brain learned something. Remember at the start you said you were 85 percent sure Mom wouldn't come back. What would you say now?"}
+    - {who: Child, says: "Twenty. Maybe twenty."}
+    - {who: Clinician, says: "That's a big drop. Rachel, what did you notice?"}
+    - {who: Parent, says: "Honestly she's falling asleep faster. The first few nights she called for me, but by the second week she mostly just read until I came back."}
+    - {who: Clinician, says: "And the check-ins every ten minutes, how did those go?"}
+    - {who: Child, says: "One night was too hard. Mom said ten minutes but it felt like forever and I got scared she wasn't coming back."}
+    - {who: Clinician, says: "Thank you for telling me. That's really useful. Trying it and finding it too hard still counts. What did you do that night?"}
+    - {who: Child, says: "I went and found her."}
+    - {who: Clinician, says: "Okay. And the other nights?"}
+    - {who: Child, says: "The other nights I stayed in bed. I was asleep before the third time she came."}
+    - {who: Clinician, says: "Rachel, I want to ask about evenings out. Last time we said you'd answer the first text and not the rest."}
+    - {who: Parent, says: "I mostly did. I'll be honest, the first week I answered all of them. The second week I was better. But there's something else I noticed. When we're out she checks where my phone is on the family tablet. We share our locations. She was checking it every few minutes."}
+    - {who: Clinician, says: "That's helpful to know. Lily, is that right? You look at where Mom's phone is?"}
+    - {who: Child, says: "Yeah. So I know she's still at the restaurant and not like, in a car crash."}
+    - {who: Clinician, says: "So checking the location makes the worry feel smaller for a minute. And then what happens?"}
+    - {who: Child, says: "Then I check again."}
+    - {who: Clinician, says: "That's how a safety behavior works. It helps for a minute, and then the worry wants you to check again. Rachel, would you be willing to turn location sharing off on the evenings you go out?"}
+    - {who: Parent, says: "Yes. I didn't realize it was part of it."}
+    - {who: Clinician, says: "We'll add it to the case summary. Now, the next step. Lily, on the ladder we had walking into class alone from the gate at a six. What do you think?"}
+    - {who: Child, says: "That's scary. But not as scary as a sleepover."}
+    - {who: Clinician, says: "Okay. Let's think about what the worry says will happen if Mom says goodbye at the gate. We'll write that down and set it up for this week."}
+    - {who: Parent, says: "Should I still walk her in on Mondays? Mondays are the hardest."}
+    - {who: Clinician, says: "Let's talk about that when we make the plan. For now, great work, both of you. Lily, you did something really brave every night for two weeks."}
+
+  # The action plan made at the approved session above. Shared, and runs from day 1 to the day of
+  # the reset. The Progress tab shows these 14 days. It ends on the reset day, so reset on the
+  # morning of the demo: the day after, the plan shows as ended.
+  earlier_plan:
+    exposures:
+    # One line per day it was scheduled. A day not listed had nothing scheduled.
+    #   done: Fear Level expected and felt, Belief before and after.
+    #   too_hard: the child's reason.
+    #   missed: scheduled, nothing recorded.
+    # Keep at least one missed day on each exposure: the app shares an exposure only while the
+    # child still has one to do, and the reset stops if it has none.
+    - rung: 1
+      days:
+      - {day: 1, expected: 8, felt: 6, before: 85, after: 60, learned: "Mom came back after 5 minutes like she said."}
+      - {day: 2, expected: 8, felt: 6, before: 80, after: 60}
+      - {day: 3, expected: 7, felt: 5, before: 75, after: 50}
+      - {day: 4, missed: true}
+      - {day: 5, expected: 6, felt: 4, before: 60, after: 45}
+      - {day: 6, expected: 7, felt: 7, before: 70, after: 65, learned: "I was really scared but she still came back."}
+      - {day: 7, expected: 6, felt: 5, before: 60, after: 45}
+      - {day: 8, expected: 6, felt: 4, before: 55, after: 40}
+      - {day: 9, expected: 5, felt: 3, before: 50, after: 30}
+      - {day: 10, missed: true}
+      - {day: 11, expected: 5, felt: 3, before: 45, after: 30}
+      - {day: 12, expected: 4, felt: 3, before: 40, after: 25}
+      - {day: 13, expected: 4, felt: 2, before: 35, after: 20, learned: "It's kind of boring now."}
+    - rung: 2
+      days:
+      - {day: 8, expected: 8, felt: 7, before: 85, after: 70}
+      - {day: 9, expected: 8, felt: 6, before: 80, after: 65}
+      - {day: 10, too_hard: "Mom said 10 minutes but it felt like forever and I got scared she wasn't coming back."}
+      - {day: 11, expected: 7, felt: 6, before: 75, after: 55}
+      - {day: 12, missed: true}
+      - {day: 13, expected: 6, felt: 5, before: 60, after: 45}
+      - {day: 14, expected: 6, felt: 4, before: 55, after: 35, learned: "I was asleep before the third check."}
+    # Parent work: accommodations from the list above. `answer` is the parent's: every_time, mostly
+    # or not_yet. One answer for the whole plan.
+    parent_work:
+    - {accommodation: "Answering every \"when are you coming home?\" text", note: "Answer the first text, then not the rest.", answer: mostly}
+    - {accommodation: Lying with her until she falls asleep, answer: every_time}
+    reward: {text: Pick the Friday movie, for: Mom leaving the room at bedtime five nights in a row, given_on_day: 6}
+
+
+# ── Social anxiety, 13 ──────────────────────────────────────────────────────────────────────────
+- key: social
+  child: {name: Ethan Brooks, age: 13, gender: Male}
+  parent: {name: Michelle Brooks, label: Mom, phone: "(555) 348-0926"}
+  nickname: The Spotlight
+
+  situations:
+  - name: Talking to classmates
+    fear: [5, 8]
+    behaviors:
+    - {name: Looks at his phone so nobody talks to him, type: safety}
+    - {name: Eats lunch in the library, type: avoidance}
+    accommodations:
+    - {name: Answering the phone and door for him, fear: [4, 5], child: [5, 5]}
+    - {name: Texting other parents to set up plans for him, fear: [5, 6], child: [6, 7]}
+  - name: Ordering food
+    fear: [5, 7]
+    behaviors:
+    - {name: Points at the menu instead of speaking, type: safety}
+    - {name: Says he isn't hungry so he doesn't have to order, type: avoidance}
+    accommodations:
+    - name: Ordering for him at restaurants
+      fear: [5, 6]
+      child: [6, 6]
+      parent_note: He'll order if it's just us, but not with his cousins there.
+    - {name: Picking restaurants with self-order screens, fear: [3, 4], child: [4, 4]}
+  - name: Speaking in class
+    fear: [6, 9]
+    behaviors:
+    - {name: Keeps his head down so the teacher won't call on him, type: safety}
+    - {name: Stays home on presentation days, type: avoidance}
+    - {name: Writes out every word before he speaks, type: safety}
+    accommodations:
+    - {name: Emailing teachers to excuse him from presenting, fear: [7, 8], child: [8, 9]}
+    - {name: Letting him stay home on presentation days, fear: [8, 9], child: [9, 9]}
+  - name: Family gatherings
+    fear: [4, 6]
+    behaviors:
+    - {name: Stays in his room when relatives visit, type: avoidance}
+    - {name: Gives one-word answers, type: safety}
+    accommodations:
+    - {name: Letting him skip family gatherings, fear: [5, 6], child: [6, 6]}
+    - {name: Answering for him when relatives ask him questions, fear: [4, 5]}
+
+  accommodations_left_as_suggestions:
+  - {situation: Ordering food, name: Asking the server for things he needs}
+  - {situation: Family gatherings, name: Telling relatives he's tired so he can leave early}
+
+  situations_left_as_suggestions:
+  - {name: Making phone calls, fear: 6}
+
+  rungs:
+  - name: Say hi to one classmate
+    situation: Talking to classmates
+    fear: 3
+    arrow:
+      belief: 80
+      steps:
+      - {q: "What are you worried will happen if you say hi to a classmate?", a: "They'll ignore me or look at me weird."}
+      - {q: "What would happen if they looked at you weird?", a: "They'd tell their friends I'm awkward."}
+      - {q: "And if their friends thought you were awkward?", a: "Everyone would think I'm a loser and nobody would talk to me."}
+      feared_outcome: They'll ignore me or think I'm weird, and then everyone will think I'm a loser.
+  - name: Order own food at a restaurant
+    situation: Ordering food
+    fear: 5
+    arrow:
+      belief: 85
+      steps:
+      - {q: "What are you worried will happen if you order your own food?", a: "I'll mess up the words."}
+      - {q: "What would happen if you messed up the words?", a: "The server would look at me like I'm stupid."}
+      - {q: "And if the server thought you were stupid?", a: "Everyone at the table would laugh and I'd want to disappear."}
+      feared_outcome: I'll mess up my order, the server will think I'm stupid, and everyone at the table will laugh.
+  - {name: Ask a teacher a question after class, situation: Speaking in class, fear: 6}
+  - {name: Answer a question in class, situation: Speaking in class, fear: 7}
+  - {name: Join a group at lunch, situation: Talking to classmates, fear: 8}
+  - {name: Give a short presentation, situation: Speaking in class, fear: 9}
+
+  monitoring:
+  - days_ago: 21
+    situation: Ordering food
+    child: Wouldn't tell the server what he wanted. Looked at me to do it.
+    parent: Ordered for him.
+    fear: 6
+  - days_ago: 19
+    situation: Speaking in class
+    child: Had a book report due. Said he felt sick and wanted to stay home.
+    parent: Let him stay home and emailed the teacher.
+    fear: 9
+    said: "Ethan had his book report today and this morning he said he felt sick. I knew it was the presentation, but he was so upset, like a 9, that I let him stay home and emailed his teacher."
+  - days_ago: 18
+    situation: Family gatherings
+    child: Stayed in his room the whole time Grandma and his aunt were over.
+    parent: Told them he wasn't feeling well.
+    fear: 5
+  - days_ago: 17
+    situation: Talking to classmates
+    child: Ate lunch in the library again. Said nobody would want him at their table.
+    parent: Said that was fine.
+    fear: 7
+  - days_ago: 15
+    situation: Making phone calls
+    child: Wouldn't call the dentist to move his appointment.
+    parent: Called for him.
+    fear: 6
+    said: "He needed to move his dentist appointment and I asked him to call, it's good practice. He just froze, said he couldn't do it, maybe a 6. So I called."
+  - days_ago: 13
+    situation: Ordering food
+    child: Pointed at the menu when the server asked him.
+    parent: Waited and let him point. Didn't order for him.
+    fear: 5
+  - days_ago: 12
+    situation: Speaking in class
+    child: Asked me to email his teacher so he wouldn't have to present his science project.
+    parent: Emailed the teacher to ask if he could hand it in instead.
+    fear: 8
+  - days_ago: 10
+    situation: Talking to classmates
+    child: A classmate's mom invited him to a birthday party. He said he didn't want to go.
+    parent: Texted the mom that he had other plans.
+    fear: 6
+    said: "So a boy from his class is having a birthday party and his mom invited Ethan. Ethan said he didn't want to go, but he looked really worried about it, a 6 I'd say. I texted the mom that he had something else on."
+  - days_ago: 8
+    situation: Family gatherings
+    child: Came down for dinner with his cousins but gave one-word answers and left early.
+    parent: Answered questions for him when his uncle asked about school.
+    fear: 4
+  - days_ago: 6
+    situation: Ordering food
+    child: Wouldn't order at the burger place. Said the line was too long and everyone would hear.
+    parent: Ordered for him.
+    fear: 7
+  - days_ago: 4
+    situation: Speaking in class
+    child: Teacher called on him and he said "I don't know" even though he knew the answer.
+    parent: Told him it was okay and he didn't have to answer next time either.
+    fear: 7
+    said: "He told me tonight his teacher called on him in history and he just said I don't know, even though he did know it. He was pretty upset about it, a 7. I told him it's fine, he doesn't have to answer if he doesn't want to."
+  - days_ago: 3
+    situation: Talking to classmates
+    child: Said hi to a boy from his science class at the bus stop. Came home pleased.
+    parent: Told him I was proud of him.
+    fear: 3
+  - days_ago: 1
+    situation: Family gatherings
+    child: Asked if he could skip his cousin's birthday dinner this weekend.
+    parent: Said he could stay home.
+    fear: 6
+
+  case_summary:
+    situations:
+    - {name: Speaking in class, fear: 9}
+    - {name: Talking to classmates, fear: 7}
+    - {name: Ordering food, fear: 7}
+    - {name: Family gatherings, fear: 6}
+    - {name: Making phone calls, fear: 6}
+    parental_responses:
+    - Orders for Ethan at restaurants
+    - Emails teachers to excuse Ethan from presenting
+    - Lets Ethan stay home on presentation days
+    - Tells relatives Ethan isn't feeling well, and answers for him
+    - Texts other parents to turn down invitations for him
+    - Makes phone calls for him
+    - "Held firm once: waited at the restaurant and let Ethan point instead of ordering for him"
+    safety_behaviors:
+    - "Class: says \"I don't know\", keeps his head down, stays home on presentation days"
+    - "Classmates: eats lunch in the library, turns down invitations"
+    - "Ordering food: points at the menu, looks to Mom to order"
+    - "Family gatherings: stays in his room, gives one-word answers, leaves early"
+    - "Phone calls: freezes and won't make the call"
+
+  approved_note:
+    days_ago: 14
+    participants: [parent, patient]
+    tags: [Weekly]
+    content: |
+      What was covered
+      Reviewed three weeks of monitoring with Michelle and Ethan. Explained how avoiding keeps the worry going. Built the ladder, starting with talking to classmates and ordering food.
+
+      Situations and exposures
+      Ethan rated saying hi to one classmate at 3 and ordering his own food at 5. Did the downward arrow on both. Ethan named his worry The Spotlight. Belief that people will think he is weird is about 80%.
+
+      Accommodations
+      Michelle orders for Ethan at restaurants and emails teachers to excuse him. Agreed she will stop ordering for him.
+
+      Agreed for the week
+      Say hi to one classmate each school day. Ordering food starts in week two. Reward: an extra hour of gaming on Saturday.
+
+      To follow up
+      Presentations at school, once he has done the first two rungs.
+    summary_additions:
+      parental_responses:
+      - Agreed to stop ordering for Ethan
+      safety_behaviors:
+      - Writes out every word before he speaks
+      notes:
+      - Ethan calls his worry The Spotlight.
+
+  draft_note:
+    participants: [parent, patient]
+    tags: [Weekly]
+    content: |
+      What was covered
+      Two-week check-in with Michelle and Ethan. Ethan said hi to a classmate on most school days and has started ordering his own food. Planned the next step, asking a teacher a question after class.
+
+      Situations and exposures
+      Saying hi went from a Fear Level of 6 to about 2. One time ordering was too hard because of a long line. New: Ethan rehearses what he'll say in his head over and over before he orders, sometimes for the whole time in line.
+
+      Accommodations
+      Michelle has mostly stopped ordering for him. She still answers the phone for him.
+
+      Agreed for the week
+      Ask a teacher one question after class. When ordering, say it once in his head, then stop rehearsing.
+
+      To follow up
+      Whether rehearsing shows up before he speaks in class too.
+    transcript:
+    - {who: Clinician, says: "Hey Ethan, hi Michelle. Good to see you both. So it's been two weeks. How did saying hi to a classmate go?"}
+    - {who: Child, says: "It was fine. I did it most days."}
+    - {who: Clinician, says: "Most days. Tell me about the first time."}
+    - {who: Child, says: "I said hi to Marcus at the bus stop. I thought he'd just ignore me."}
+    - {who: Clinician, says: "And what happened?"}
+    - {who: Child, says: "He said hi back. And then he asked if I did the math homework."}
+    - {who: Clinician, says: "So The Spotlight said he'd ignore you or think you were weird, and he said hi and asked you about homework. How scary was it before?"}
+    - {who: Child, says: "Like a six. Now it's like a two."}
+    - {who: Clinician, says: "That's a big change. And how sure are you now that people will think you're weird if you say hi?"}
+    - {who: Child, says: "I don't know. Twenty percent? It still feels like it could happen."}
+    - {who: Clinician, says: "That makes sense. Michelle, what did you notice at home?"}
+    - {who: Parent, says: "He came home a couple of times and actually told me about it, which he never does. He seemed proud."}
+    - {who: Clinician, says: "That's great. And ordering food, that started in the second week?"}
+    - {who: Child, says: "Yeah. I did it a few times. One time I couldn't."}
+    - {who: Clinician, says: "What happened that time?"}
+    - {who: Child, says: "There was a really long line and everyone would hear me."}
+    - {who: Clinician, says: "Thanks for telling me. Trying and finding it too hard still counts. It tells us something. Michelle, did you order for him that time?"}
+    - {who: Parent, says: "No, we just left and got food somewhere else. Should I have ordered?"}
+    - {who: Clinician, says: "Leaving is fine for now. We can make a smaller rung for long lines. Ethan, when you did order, what was going on in your head while you waited?"}
+    - {who: Child, says: "I just said it over and over. Like, can I have a cheeseburger with no pickles, can I have a cheeseburger with no pickles."}
+    - {who: Clinician, says: "The whole time you were in line?"}
+    - {who: Child, says: "Pretty much. So I don't mess it up."}
+    - {who: Parent, says: "I didn't know he did that. He does seem really tense in line."}
+    - {who: Clinician, says: "That's a really useful thing to notice. Rehearsing like that is a safety behavior. It feels like it keeps you from messing up, but it also tells your brain that ordering is dangerous. This week, try saying it once in your head and then stop. Does that sound doable?"}
+    - {who: Child, says: "Maybe. That's kind of hard."}
+    - {who: Clinician, says: "We'll put it in your plan. Michelle, how about the phone? Last time you said you still answer calls for him."}
+    - {who: Parent, says: "Yes, still doing that. I haven't really changed that one."}
+    - {who: Clinician, says: "That's okay. One thing at a time. Ethan, the next rung on the ladder is asking a teacher a question after class. You rated it a six."}
+    - {who: Child, says: "Mr. Davis is okay. I could ask him."}
+    - {who: Clinician, says: "Let's set it up. What does The Spotlight say will happen if you ask Mr. Davis a question?"}
+    - {who: Child, says: "That he'll think it's a dumb question."}
+    - {who: Clinician, says: "Okay, let's write that down. Great work, both of you."}
+
+  earlier_plan:
+    exposures:
+    - rung: 1
+      days:
+      - {day: 1, expected: 7, felt: 6, before: 80, after: 60, learned: "He said hi back."}
+      - {day: 2, expected: 7, felt: 5, before: 75, after: 55}
+      - {day: 3, missed: true}
+      - {day: 4, expected: 6, felt: 4, before: 65, after: 45}
+      - {day: 5, expected: 6, felt: 4, before: 60, after: 40}
+      - {day: 6, expected: 6, felt: 4, before: 55, after: 40}
+      - {day: 8, expected: 7, felt: 7, before: 65, after: 60, learned: "Nobody laughed but I still felt weird."}
+      - {day: 9, expected: 5, felt: 3, before: 50, after: 35}
+      - {day: 10, expected: 5, felt: 3, before: 45, after: 30}
+      - {day: 11, missed: true}
+      - {day: 12, expected: 4, felt: 2, before: 35, after: 25}
+      - {day: 13, expected: 3, felt: 2, before: 30, after: 20}
+      - {day: 14, expected: 3, felt: 2, before: 30, after: 20, learned: "Marcus asked me to sit with him."}
+    - rung: 2
+      days:
+      - {day: 8, expected: 8, felt: 6, before: 85, after: 65}
+      - {day: 9, too_hard: There was a really long line and everyone would hear me.}
+      - {day: 10, expected: 7, felt: 6, before: 75, after: 55}
+      - {day: 11, expected: 7, felt: 5, before: 70, after: 50}
+      - {day: 12, expected: 6, felt: 5, before: 65, after: 45}
+      - {day: 13, missed: true}
+      - {day: 14, expected: 6, felt: 4, before: 55, after: 35, learned: "The server didn't even notice I was nervous."}
+    parent_work:
+    - {accommodation: Ordering for him at restaurants, note: Wait and let Ethan order. Don't order for him., answer: mostly}
+    - {accommodation: Answering the phone and door for him, answer: not_yet}
+    reward: {text: An extra hour of gaming on Saturday, for: Saying hi to a classmate on five school days, given_on_day: 7}

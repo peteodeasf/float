@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # docs/plans/clinician-practice-onboarding.md, step 7.
     PRACTICE_SIGNUP_MODE: str = "approval"
 
+    # The practice the Reset demo button rebuilds (its organization id). Empty: there is no demo,
+    # and the button refuses. It never touches any other practice. docs/plans/demo-reset.md
+    DEMO_PRACTICE_ID: str = ""
+
     # Clinician feedback becomes GitHub issues (docs/plans/clinician-feedback-link.md). A
     # fine-grained token from the odea-agent account with Issues read/write on this repository
     # only. Empty means feedback is saved but not sent; it goes once the token is set.

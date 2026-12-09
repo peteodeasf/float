@@ -17,6 +17,7 @@ from app.models.patient import PatientProfile, PractitionerProfile, ParentPatien
 from app.models.experiment import Experiment
 from app.models.jit_content import Tag, JitTip, JitTipTag
 from app.models.tool import Tool, ToolImage
+from app.demo import reset as demo_reset
 from app.services import tool_service
 from app.services import practice_service
 from app.services import patient_deletion
@@ -56,6 +57,43 @@ class CreateClinicianRequest(BaseModel):
     name: str
     email: str
     organization_id: str
+
+
+@router.get("/demo")
+async def get_demo(
+    _: User = Depends(get_admin_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """The demo practice and when it was last reset, for the Demo card. docs/plans/demo-reset.md"""
+    try:
+        practice = await demo_reset.demo_practice(db)
+    except demo_reset.DemoNotSetUp as e:
+        return {"set_up": False, "message": str(e)}
+    return {"set_up": True, "practice": practice.name,
+            "last_reset_at": (practice.settings or {}).get("demo_reset_at")}
+
+
+@router.post("/demo/reset")
+async def reset_demo(
+    _: User = Depends(get_admin_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete the demo practice's families and build them again. Only ever the demo practice."""
+    try:
+        practice = await demo_reset.demo_practice(db)
+        families = await demo_reset.reset_demo(db, practice)
+    except (demo_reset.DemoNotSetUp, demo_reset.NotTheDemoPractice) as e:
+        # Both are raised before anything is deleted or written.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except demo_reset.BadDemoData as e:
+        # Raised part way; the session is not committed, so nothing is saved.
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+    # Read again: the reset clears the session.
+    practice = await db.get(Organization, practice.id)
+    reset_at = datetime.now(timezone.utc).isoformat()
+    practice.settings = {**(practice.settings or {}), "demo_reset_at": reset_at}
+    await db.commit()
+    return {"last_reset_at": reset_at, "families": [vars(f) for f in families]}
 
 
 @router.get("/stats")
