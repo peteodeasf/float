@@ -101,7 +101,7 @@ export function PlanProgress({ patientId, experiments }: {
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', borderBottom: line }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', borderBottom: line }}>
           {stat(`${c.done} of ${c.of}`, 'exposures done')}
           {feared.of > 0 && stat(`${feared.happened} of ${feared.of}`, 'times the feared outcome happened')}
         </div>
@@ -114,7 +114,9 @@ export function PlanProgress({ patientId, experiments }: {
                 {(Object.keys(LABEL) as Attempt[]).map(a => (
                   <span key={a} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><AttemptIcon attempt={a} size={16} />{LABEL[a]}</span>
                 ))}
-                <span style={{ color: muted }}>Blank: nothing scheduled. Click a day to see its scores.</span>
+                <span>Blank: nothing scheduled</span>
+                {/* A how-to, not part of the legend: set apart on the right (Peter, 2026-12-09). */}
+                <span style={{ marginLeft: 'auto', fontStyle: 'italic', color: 'var(--float-primary)' }}>Click any day to see the detail.</span>
               </div>
               <div style={{ overflowX: 'auto', padding: '0 20px 8px' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
