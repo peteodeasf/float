@@ -18,6 +18,7 @@ import json
 import re
 from datetime import datetime, timezone
 
+from app.services.clinical_background import DISORDER_BACKGROUND
 from app.services.insight_service import REPORT_MODEL, normalise_name
 
 # The same model as the monitoring case summary, so the two parts of the summary move together.
@@ -49,7 +50,7 @@ Return ONLY valid JSON, no markdown fences, no other text, in exactly this shape
   "comments": [{ "about": "string", "note": "string" }],
   "notes": ["string"]
 }
-"""
+""" + DISORDER_BACKGROUND
 
 
 def empty_report() -> dict:

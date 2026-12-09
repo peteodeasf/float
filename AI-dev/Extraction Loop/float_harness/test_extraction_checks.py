@@ -103,3 +103,15 @@ def test_dedup_allows_same_name_different_fear():
         {"name": "Lunchtime", "fear_rating": 6, "behaviors": [{"type": "safety", "description": "headphones"}]},
     ]}
     assert not checks.check_no_duplicate_situations(out)  # different occurrences, not dups
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_no_disorder_name(case):
+    fails = checks.check_no_disorder_name(case)
+    assert not fails, fails
+
+
+def test_disorder_name_check_catches_a_named_disorder():
+    out = {"situations": [{"name": "Bedtime", "fear_rating": 7,
+            "behaviors": [{"type": "safety", "description": "Asks a parent to stay, typical of separation anxiety"}]}]}
+    assert checks.check_no_disorder_name(out)

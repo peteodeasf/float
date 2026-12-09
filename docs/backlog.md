@@ -1767,3 +1767,15 @@ Found 2026-11-30 while fixing the draft card's Share with family button, from th
 - **What changes:** turn it off, as the draft card's Share with family does.
 - **How to tell it worked:** a test with such a line on a draft, where Save and share is off.
 - **Gate:** none. **Depends on:** nothing.
+
+## The Case Summary is written with British spellings `S`
+
+Found 2026-12-04 while scoring the Case Summary eval for the disorder lists work.
+
+- **Today:** `PRELIMINARY_REPORT_SYSTEM_PROMPT` in `backend/app/api/routers/patients.py` does not ask
+  for American spelling. Reports from `backend/evals/preliminary_report/` came back with "favour",
+  "minimise", "verbalising" and "criticise", both before and after that work. The session note prompt
+  (`session_analysis_service.py`) already asks for American spelling.
+- **What changes:** add the same line to the report prompt, and to `EXTRACTION_SYSTEM_PROMPT`.
+- **How to tell it worked:** run the eval and search the outputs for -ise, -our and -ising endings.
+- **Gate:** none. **Depends on:** nothing.
