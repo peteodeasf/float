@@ -18,7 +18,7 @@ import PatientPage from './PatientPage'
 function openPlanTab(status: 'setup' | 'active') {
   const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
   qc.setQueryData(['patient', 'pt1'], { id: 'pt1', name: 'Sam Rivera', closed_at: null })
-  qc.setQueryData(['plan', 'pt1'], { id: 'plan1', patient_id: 'pt1', status, nickname: null })
+  qc.setQueryData(['plan', 'pt1'], { id: 'plan1', patient_id: 'pt1', status })
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={['/patients/pt1?tab=plan']}>
