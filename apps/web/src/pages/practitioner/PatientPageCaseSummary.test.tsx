@@ -40,6 +40,13 @@ describe('Case Summary', () => {
     expect(await screen.findByRole('heading', { name: 'Case Summary' })).toBeTruthy()
   })
 
+  it('sits after Sessions and before Plan (Peter, 2026-12-09)', async () => {
+    openTab('monitoring')
+    await screen.findAllByText('Sam Rivera')
+    const tabs = Array.from(document.querySelectorAll('button.float-tab')).map(b => b.textContent)
+    expect(tabs).toEqual(['Monitoring', 'Sessions', 'Case Summary', 'Plan', 'Progress', 'Chat'])
+  })
+
   it.each(['monitoring', 'sessions', 'plan', 'progress', 'chat'])(
     'has one tab button and no second copy on the %s tab',
     async tab => {
