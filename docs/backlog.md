@@ -1798,3 +1798,60 @@ Found 2026-12-04 while scoring the Case Summary eval for the disorder lists work
 - **What changes:** add the same line to the report prompt, and to `EXTRACTION_SYSTEM_PROMPT`.
 - **How to tell it worked:** run the eval and search the outputs for -ise, -our and -ising endings.
 - **Gate:** none. **Depends on:** nothing.
+
+## The ladder calls a missed exposure "Scheduled" `S`
+
+**Found 2026-12-09**, checking the demo reset's data on the clinician's Ladder tab.
+
+- **Today.** A rung's status line reads "Scheduled · Sat, Nov 28 · Evening" when that exposure's
+  day has passed and the child never did it. `pendingOn` in `apps/web/src/lib/planProgress.ts`
+  counts every `planned` or `committed` exposure, past days included, and `setUpOn` picks the
+  newest. `FlatLadder.tsx` (around line 479) then shows it as scheduled.
+- **What changes.** Leave exposures whose day has passed out of `pendingOn` (or out of `setUpOn`),
+  so the line shows the next exposure still to come, or none.
+- **How to tell it worked.** A unit test: a rung with one committed exposure dated yesterday shows
+  no "Scheduled" line. With the demo data, Lily's rung 1 no longer says "Scheduled · Sat".
+- **Gate.** Screen change, so Peter approves (CODEOWNERS).
+
+## The Progress tab's graph puts an evening exposure on the next day `S`
+
+**Found 2026-12-09**, checking the demo reset's data.
+
+- **Today.** The "Progress over time" graph in
+  `apps/web/src/pages/practitioner/patient/ProgressTab.tsx` takes each exposure's date with
+  `iso.split('T')[0]`, which is the date in UTC. An exposure done at 7 pm Central is 1 am UTC the
+  next day, so the graph plots it a day late, while the grid above it (which uses `localDay`) is
+  right. Every US family doing exposures in the evening hits this. The demo reset works around it
+  by stamping finished exposures at 5 pm Central (`backend/app/demo/reset.py`, `_FINISHED`).
+- **What changes.** Use `localDay` from `apps/web/src/lib/planProgress.ts` for the graph's dates.
+  Then the demo reset can stamp finished exposures at 7 pm like the rest.
+- **How to tell it worked.** A unit test: an exposure finished at `2026-11-26T01:00:00Z`, viewed in
+  Central time, is plotted on Nov 25.
+- **Gate.** Screen change, so Peter approves (CODEOWNERS).
+
+## The Progress tab shows the parent as an email address `S`
+
+**Found 2026-12-09**, checking the demo reset's data.
+
+- **Today.** In the Parent column of the Progress tab, each accommodation's answer is labeled with
+  the parent's email (`PlanProgress.tsx`, around line 214: `a.email ?? 'Parent'`). A long email
+  squeezes the accommodation's name into a narrow column, one word per line.
+- **What changes.** Label the answer with the parent's name, or "Parent", and send the name from
+  the backend with the answers.
+- **How to tell it worked.** Screenshot of Lily's Progress tab after a demo reset: "Rachel Carter
+  Mostly", with the accommodation's name on one or two lines.
+- **Gate.** Screen change, so Peter approves (CODEOWNERS). Showing a name instead of an email does
+  not change who can see what.
+
+## The local demo's Downward Arrow steps use the wrong key `S`
+
+**Found 2026-12-09**, building the demo reset.
+
+- **Today.** `backend/seed_local.py` (around line 257) writes arrow steps as
+  `{"question": ..., "answer": ...}`. The clinician app reads `response`
+  (`apps/web/src/pages/practitioner/ArrowPage.tsx`, around line 350), so the local demo's arrow
+  shows blank answers.
+- **What changes.** Use `response` in `seed_local.py`.
+- **How to tell it worked.** `tests/test_seed_local.py` checks each step has a `response`; the
+  local demo's arrow page shows the child's answers.
+- **Gate.** None — local demo data only.
