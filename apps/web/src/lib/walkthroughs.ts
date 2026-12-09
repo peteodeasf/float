@@ -127,13 +127,13 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
 
   progress: {
     title: 'How progress works',
-    for: "How the family got on with an action plan: each exposure first, then the tools, the parent's items and the rewards.",
+    for: "How the family got on with an action plan: each exposure first, then the parent's items and the rewards.",
     before: 'Share an action plan with the family first, with exposures on it.',
     steps: [
       { title: 'Pick the plan', body: 'The tab opens on the plan running now. Click Earlier or Later to see another plan.', show: 'progress-plan-nav' },
-      { id: 'exposures', title: 'Read each exposure', body: 'One row per exposure, with a column for each day of the plan. A done day shows Belief in Prediction before and after as two bars. ◐ is tried but too hard, ✗ is not done and ○ is coming up. "Happened" means the feared outcome happened that time.' },
-      { title: 'Check the rest of the plan', body: "Below the exposures: the child's tools and strategies, the parent's accommodations with each answer, and whether each reward was given." },
-      { title: 'Switch the graph', body: 'Progress over time has one line per situation. Choose Belief in Prediction or Fear Level.', show: 'graph-metric' },
+      { id: 'exposures', title: 'Read each exposure', body: 'One row per exposure, with a column for each day of the plan. Each scheduled day has a round icon: done, too hard, not done or coming up. A blank day had nothing scheduled.' },
+      { title: 'Open a day', body: "Click a day's icon to see its scores under the row: Fear Level expected and felt, belief in the prediction before and after, whether the feared outcome happened, and what the child learned. On a too-hard day it shows the child's reason." },
+      { title: 'Check the rest of the plan', body: "Below the exposures: the parent's items, with how often they held the line, and whether each reward was given." },
     ],
     seesLabel: 'What the family sees',
     sees: 'This tab is only in the clinician app. The parent sees the child\'s ladder, what is planned and what is done, only if you tick "Parents can see the child\'s progress" under Access → Parent. The parent never sees the child\'s ratings or what the child writes.',

@@ -66,3 +66,20 @@ The summary numbers band and the week strip go. The parent progress section belo
   "every time / mostly / not really" was suggested).
 - Linking a reward to what earns it (needs definition).
 - Clinician reminders (after this is reviewed).
+
+## Simplified, 2026-12-09
+
+Dr. Walker found the first version overwhelming. Agreed with Peter, reviewing live:
+mockup https://claude.ai/artifact/H3G324nWke4nf4MS4X1u6Q.
+
+- No graphs. "Progress over time" is removed; no bars in the grid.
+- Each scheduled day is one round icon: done, too hard, not done, coming up. A day with
+  nothing scheduled is blank. No checkmarks under scores, no Done or feared-outcome columns.
+- Clicking a day shows that day only, under its row: Fear Level expected and felt (felt as the
+  Fear Level badge), belief in the prediction before and after, whether the feared outcome
+  happened, and what the child learned. A too-hard day shows the child's reason. Nothing is
+  written under the exposure name.
+- Totals: exposures done, and times the feared outcome happened.
+- Parent work shows the parent's name (from the patient's parent contacts), never the login
+  email, and says "Rachel held the line most of the time".
+- The tools and strategies column only shows when the plan has tools.

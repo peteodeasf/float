@@ -21,6 +21,7 @@ from app.models.action_plan import AccommodationAnswer, ActionPlan, ActionPlanIt
 from app.models.tool import Tool, ToolExample
 from app.models.experiment import AccommodationBehavior, Experiment
 from app.models.treatment import AvoidanceBehavior, TreatmentPlan, TriggerSituation
+from app.models.patient import PatientParentContact
 from app.models.user import User
 
 # A set-up exposure the child hasn't done yet.
@@ -156,9 +157,10 @@ def _item_out(i: ActionPlanItem, rungs, accs, tools, examples, recordings, *, au
             out["answers"] = [{
                 "by": a.answered_by,
                 "email": email if a.answered_by == "parent" else None,
+                "name": name if a.answered_by == "parent" else None,
                 "answer": a.answer,
                 "answered_at": a.answered_at.isoformat() if a.answered_at else None,
-            } for a, email in answers]
+            } for a, email, name in answers]
     if audience == "child":
         return out
     out.update({
@@ -197,16 +199,26 @@ async def _answers(db: AsyncSession, item_ids: list, audience: str, parent_id: u
     gets none."""
     if not item_ids or audience == "child":
         return {}
-    q = (select(AccommodationAnswer, User.email)
+    # The parent's name is the one the clinician entered for this patient (PatientParentContact),
+    # matched on the login's email. None when no contact has that email.
+    # At most one name, even if two contacts share an email, so an answer is never listed twice.
+    name = (select(PatientParentContact.name)
+            .where(PatientParentContact.patient_id == ActionPlan.patient_id,
+                   func.lower(PatientParentContact.email) == func.lower(User.email))
+            .order_by(PatientParentContact.position).limit(1)
+            .correlate(ActionPlan, User).scalar_subquery())
+    q = (select(AccommodationAnswer, User.email, name)
          .join(User, User.id == AccommodationAnswer.user_id)
+         .join(ActionPlanItem, ActionPlanItem.id == AccommodationAnswer.action_plan_item_id)
+         .join(ActionPlan, ActionPlan.id == ActionPlanItem.action_plan_id)
          .where(AccommodationAnswer.action_plan_item_id.in_(item_ids))
          .order_by(AccommodationAnswer.answered_by.desc(), User.email)
         .execution_options(populate_existing=True))
     if audience == "parent":
         q = q.where(AccommodationAnswer.answered_by == "parent", AccommodationAnswer.user_id == parent_id)
     out: dict[uuid.UUID, list] = {}
-    for a, email in (await db.execute(q)).all():
-        out.setdefault(a.action_plan_item_id, []).append((a, email))
+    for a, email, name in (await db.execute(q)).all():
+        out.setdefault(a.action_plan_item_id, []).append((a, email, name))
     return out
 
 

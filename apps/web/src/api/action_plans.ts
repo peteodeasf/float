@@ -49,7 +49,7 @@ export interface ActionPlanItem {
   answer?: AccommodationAnswer | null
   // The clinician's only.
   /** An accommodation: each parent's answer, and the clinician's. */
-  answers?: { by: 'parent' | 'clinician'; email: string | null; answer: AccommodationAnswer; answered_at: string | null }[]
+  answers?: { by: 'parent' | 'clinician'; email: string | null; name?: string | null; answer: AccommodationAnswer; answered_at: string | null }[]
   check_note?: string | null
   recordings?: Recording[]
 }
