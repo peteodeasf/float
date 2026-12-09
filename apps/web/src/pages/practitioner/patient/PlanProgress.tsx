@@ -76,9 +76,10 @@ export function PlanProgress({ patientId, experiments }: {
   const items = (match: (i: ActionPlanItem) => boolean) => showing.items.filter(match)
   const tools = items(i => i.kind === 'tool' && !i.parent_only)
 
-  const stat = (n: ReactNode, label: string) => (
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, padding: '10px 20px', whiteSpace: 'nowrap' }}>
-      <b style={{ fontSize: 18, fontWeight: 700, color: 'var(--float-text-strong)', fontVariantNumeric: 'tabular-nums' }}>{n}</b>
+  // Each total centered in its own half; the number in color, the words grey (Peter, 2026-12-09).
+  const stat = (n: ReactNode, label: string, color: string) => (
+    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 8, padding: '14px 20px' }}>
+      <b style={{ fontSize: 22, fontWeight: 700, color, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{n}</b>
       <span style={{ fontSize: 13, color: muted }}>{label}</span>
     </div>
   )
@@ -101,26 +102,30 @@ export function PlanProgress({ patientId, experiments }: {
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', borderBottom: line }}>
-          {stat(`${c.done} of ${c.of}`, 'exposures done')}
-          {feared.of > 0 && stat(`${feared.happened} of ${feared.of}`, 'times the feared outcome happened')}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', borderBottom: line }}>
+          {stat(`${c.done} of ${c.of}`, 'exposures done', 'var(--float-primary)')}
+          {feared.of > 0 && stat(`${feared.happened} of ${feared.of}`, 'times the feared outcome happened', 'var(--float-warning)')}
         </div>
 
         {rows.length === 0
           ? <p style={{ margin: 0, padding: '14px 20px', fontSize: 13, color: 'var(--float-text-hint)' }}>No exposures on this plan.</p>
           : (
             <>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 20px', alignItems: 'center', padding: '12px 20px 4px', fontSize: 12, color: 'var(--float-text)' }}>
-                {(Object.keys(LABEL) as Attempt[]).map(a => (
-                  <span key={a} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><AttemptIcon attempt={a} size={16} />{LABEL[a]}</span>
-                ))}
-                <span>Blank: nothing scheduled</span>
-                {/* A how-to, not part of the legend: set apart on the right (Peter, 2026-12-09). */}
-                <span style={{ marginLeft: 'auto', fontStyle: 'italic', color: 'var(--float-primary)' }}>Click any day to see the detail.</span>
-              </div>
-              <div style={{ overflowX: 'auto', padding: '0 20px 8px' }}>
+              <div style={{ overflowX: 'auto', padding: '4px 20px 8px' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
+                    {/* The how-to over the exposure names; the legend over the day columns (Peter, 2026-12-09). */}
+                    <tr>
+                      <td style={{ padding: '10px 12px 10px 0', fontSize: 12, fontStyle: 'italic', color: 'var(--float-primary)' }}>Click any day to see the detail.</td>
+                      <td colSpan={days.length} style={{ padding: '10px 0' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '8px 20px', fontSize: 12, color: 'var(--float-text)' }}>
+                          {(Object.keys(LABEL) as Attempt[]).map(a => (
+                            <span key={a} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><AttemptIcon attempt={a} size={16} />{LABEL[a]}</span>
+                          ))}
+                          <span>Blank: nothing scheduled</span>
+                        </div>
+                      </td>
+                    </tr>
                     <tr>
                       <th style={{ ...head, textAlign: 'left', minWidth: 200 }}>Exposure</th>
                       {days.map(d => (
