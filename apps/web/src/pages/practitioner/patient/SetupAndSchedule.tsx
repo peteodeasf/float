@@ -18,19 +18,13 @@ import {
   type AvoidanceBehavior, type ExposureScheduleItem, type PlannedExperiment,
 } from '../../../api/treatment'
 import { TIME_BUCKETS, type BucketKey } from '../../../lib/setupQuestions'
-import { localDay, pendingOn, setUpOn } from '../../../lib/planProgress'
+import { localDay, pendingOn, planDays, setUpOn } from '../../../lib/planProgress'
 import { SetupQuestions, SetupScreen, useSetupForm } from './setupForm'
 
 export type PlanExposure = { rungId: string; label: string }
 
 const fromDay = (day: string) => new Date(`${day}T00:00:00`)
 
-/** Every day of the plan, first to last. */
-function planDays(startsOn: string, endsOn: string): string[] {
-  const out: string[] = []
-  for (let d = fromDay(startsOn); localDay(d) <= endsOn && out.length < 31; d.setDate(d.getDate() + 1)) out.push(localDay(d))
-  return out
-}
 
 const segment = (color: string): CSSProperties => ({ width: 26, height: 6, borderRadius: 3, background: color })
 const DONE = 'var(--float-success)', NOW = 'var(--float-primary)', LATER = 'var(--float-border)'
@@ -81,7 +75,7 @@ function Flow({ patientId, childName, exposures, startsOn, endsOn, onClose, rung
   }
   return (
     <ScheduleStep patientId={patientId} childName={childName} exposures={order} experiments={experiments}
-      days={planDays(startsOn, endsOn)} progress={<Progress colors={colors(n)} label="Last step: schedule" />}
+      days={planDays({ starts_on: startsOn, ends_on: endsOn }, 31)} progress={<Progress colors={colors(n)} label="Last step: schedule" />}
       onExit={onClose} onBack={n > 0 ? () => setAt(n - 1) : null} onSaved={onClose} />
   )
 }

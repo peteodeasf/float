@@ -14,7 +14,7 @@ export interface Column {
   exp: PlannedExperiment
 }
 
-export interface Counts { tried: number; done: number; hard: number; missed: number; of: number }
+export interface Counts { done: number; hard: number; missed: number; soon: number; of: number }
 
 /** yyyy-mm-dd in the viewer's own time, which is how plan dates are kept. */
 export function localDay(at: string | Date): string {
@@ -75,10 +75,23 @@ export function columnsFor(rungId: string, plan: ActionPlan, plans: ActionPlan[]
   return out.sort((a, b) => a.day.localeCompare(b.day) || a.exp.created_at.localeCompare(b.exp.created_at))
 }
 
+/** Every day of a plan, its first to its last, as yyyy-mm-dd. `max` keeps a half-typed end date short. */
+export function planDays(plan: { starts_on: string; ends_on: string }, max = Infinity): string[] {
+  const out: string[] = []
+  for (const d = new Date(`${plan.starts_on}T00:00:00`); localDay(d) <= plan.ends_on && out.length < max; d.setDate(d.getDate() + 1)) out.push(localDay(d))
+  return out
+}
+
+/** How often the feared outcome happened, of the times it was answered. */
+export function fearedOf(cols: Column[]): { happened: number; of: number } {
+  const answered = cols.filter(c => c.attempt === 'done' && c.exp.feared_outcome_occurred != null)
+  return { happened: answered.filter(c => c.exp.feared_outcome_occurred).length, of: answered.length }
+}
+
 export function countsOf(cols: Column[]): Counts {
   const n = (a: Attempt) => cols.filter(c => c.attempt === a).length
   const done = n('done'), hard = n('hard'), missed = n('missed')
-  return { tried: done + hard, done, hard, missed, of: done + hard + missed }
+  return { done, hard, missed, soon: n('soon'), of: done + hard + missed }
 }
 
 /** Every rung on any shared plan, in the order it first appeared, with its name. */

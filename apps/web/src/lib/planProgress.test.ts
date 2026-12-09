@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { ActionPlan, ActionPlanItem } from '../api/action_plans'
 import type { PlannedExperiment } from '../api/treatment'
-import { attemptOf, columnsFor, countsOf, exposureRungs, planForDay, planToShow } from './planProgress'
+import { attemptOf, columnsFor, countsOf, exposureRungs, fearedOf, planDays, planForDay, planToShow } from './planProgress'
 
 const at = (day: string, hour = 19) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00`).toISOString()
 
@@ -62,8 +62,27 @@ describe('an exposure on a plan', () => {
     ])
   })
 
-  it('counts tried as done plus too hard, out of the days that have passed', () => {
-    expect(countsOf(columnsFor('r1', NOW, PLANS, exps, TODAY))).toEqual({ tried: 3, done: 2, hard: 1, missed: 1, of: 4 })
+  it('counts each kind of day, out of the days that have passed', () => {
+    expect(countsOf(columnsFor('r1', NOW, PLANS, exps, TODAY))).toEqual({ done: 2, hard: 1, missed: 1, soon: 1, of: 4 })
+  })
+
+  it('counts the feared outcome only on done days that answered it', () => {
+    const cols = columnsFor('r1', NOW, PLANS, [
+      exp({ status: 'completed', completed_date: at('2026-11-30'), feared_outcome_occurred: false }),
+      exp({ status: 'completed', completed_date: at('2026-12-01'), feared_outcome_occurred: true }),
+      exp({ status: 'completed', completed_date: at('2026-12-02') }), // not answered
+      exp({ scheduled_date: at('2026-12-03') }), // not done
+    ], TODAY)
+    expect(fearedOf(cols)).toEqual({ happened: 1, of: 2 })
+  })
+})
+
+describe("a plan's days", () => {
+  it('runs from its first day to its last, across a month end', () => {
+    expect(planDays({ starts_on: '2026-11-29', ends_on: '2026-12-02' })).toEqual(['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'])
+    expect(planDays({ starts_on: '2026-12-01', ends_on: '2026-12-01' })).toEqual(['2026-12-01'])
+    expect(planDays({ starts_on: '2026-12-01', ends_on: '2027-03-01' })).toHaveLength(91)
+    expect(planDays({ starts_on: '2026-12-01', ends_on: '2027-03-01' }, 31)).toHaveLength(31)
   })
 })
 
