@@ -3,8 +3,8 @@
 The content is in families.yaml, beside this file, so Peter can correct it without touching code.
 This file only writes it. The spec and the reasons are in docs/plans/demo-reset.md.
 
-It touches one practice only, the one named by settings.DEMO_PRACTICE_ID, and refuses anything else
-before it deletes a row. It also refuses a practice holding a patient it did not make, in case the
+It touches one practice only, the one an admin chose as the demo practice on the admin dashboard
+(marked by "demo" in its settings), and refuses anything else before it deletes a row. It also refuses a practice holding a patient it did not make, in case the
 setting is ever pointed at a real practice.
 
 Rows are built through the models, as in seed_local.py, so a migration that renames or adds a
@@ -91,28 +91,34 @@ def _is_demo_email(email: str | None) -> bool:
 
 # ── Which practice ────────────────────────────────────────────────────────────
 
+#: The key in a practice's settings that marks it as the demo practice. One practice at most.
+DEMO_KEY = "demo"
+
+
+def is_demo_practice(practice: Organization) -> bool:
+    return (practice.settings or {}).get(DEMO_KEY) is True
+
+
 async def demo_practice(db: AsyncSession) -> Organization:
-    """The practice named by DEMO_PRACTICE_ID. Raises DemoNotSetUp when there is none."""
-    try:
-        org_id = uuid.UUID(settings.DEMO_PRACTICE_ID)
-    except ValueError:
-        raise DemoNotSetUp("No demo practice is set up. Set DEMO_PRACTICE_ID to its id.")
-    org = await db.get(Organization, org_id)
-    if org is None:
-        raise DemoNotSetUp("The demo practice in DEMO_PRACTICE_ID does not exist.")
-    return org
+    """The practice an admin chose as the demo practice. Raises DemoNotSetUp when there is none."""
+    for org in (await db.execute(select(Organization))).scalars():
+        if is_demo_practice(org):
+            return org
+    raise DemoNotSetUp("No demo practice is chosen yet.")
 
 
-async def _check_is_demo(db: AsyncSession, practice: Organization) -> list[PatientProfile]:
-    """Refuse anything but the demo practice, before anything is deleted. Returns its patients."""
-    try:
-        is_demo = practice.id == uuid.UUID(settings.DEMO_PRACTICE_ID)
-    except ValueError:
-        is_demo = False
-    if not is_demo:
-        raise NotTheDemoPractice(f"{practice.name} is not the demo practice.")
-    # Held until the caller commits, so two resets pressed together run one after the other.
-    await db.execute(select(Organization.id).where(Organization.id == practice.id).with_for_update())
+async def choose_demo_practice(db: AsyncSession, practice: Organization) -> None:
+    """Make this the demo practice, and no other. Refused if it holds a patient the reset did not
+    make, since the reset would refuse it anyway. Does not commit."""
+    await _demo_patients(db, practice)
+    for org in (await db.execute(select(Organization))).scalars():
+        if is_demo_practice(org) and org.id != practice.id:
+            org.settings = {k: v for k, v in org.settings.items() if k != DEMO_KEY}
+    practice.settings = {**(practice.settings or {}), DEMO_KEY: True}
+
+
+async def _demo_patients(db: AsyncSession, practice: Organization) -> list[PatientProfile]:
+    """The practice's patients, if every one is the reset's own. Otherwise NotTheDemoPractice."""
     rows = (await db.execute(
         select(PatientProfile, User.email)
         .join(User, User.id == PatientProfile.user_id)
@@ -122,9 +128,18 @@ async def _check_is_demo(db: AsyncSession, practice: Organization) -> list[Patie
     if real:
         raise NotTheDemoPractice(
             f"{practice.name} has patients the reset did not make ({', '.join(real)}). "
-            "Nothing was deleted."
+            "Nothing was changed."
         )
     return [p for p, _ in rows]
+
+
+async def _check_is_demo(db: AsyncSession, practice: Organization) -> list[PatientProfile]:
+    """Refuse anything but the demo practice, before anything is deleted. Returns its patients."""
+    if not is_demo_practice(practice):
+        raise NotTheDemoPractice(f"{practice.name} is not the demo practice.")
+    # Held until the caller commits, so two resets pressed together run one after the other.
+    await db.execute(select(Organization.id).where(Organization.id == practice.id).with_for_update())
+    return await _demo_patients(db, practice)
 
 
 async def _clinician(db: AsyncSession, practice: Organization) -> PractitionerProfile:

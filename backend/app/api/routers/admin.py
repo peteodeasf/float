@@ -69,8 +69,30 @@ async def get_demo(
         practice = await demo_reset.demo_practice(db)
     except demo_reset.DemoNotSetUp as e:
         return {"set_up": False, "message": str(e)}
-    return {"set_up": True, "practice": practice.name,
+    return {"set_up": True, "practice": practice.name, "practice_id": str(practice.id),
             "last_reset_at": (practice.settings or {}).get("demo_reset_at")}
+
+
+class ChooseDemoPracticeRequest(BaseModel):
+    organization_id: uuid.UUID
+
+
+@router.put("/demo/practice")
+async def choose_demo_practice(
+    body: ChooseDemoPracticeRequest,
+    _: User = Depends(get_admin_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Choose which practice the Reset demo button rebuilds. One at a time."""
+    practice = await db.get(Organization, body.organization_id)
+    if practice is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Practice not found")
+    try:
+        await demo_reset.choose_demo_practice(db, practice)
+    except demo_reset.NotTheDemoPractice as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    await db.commit()
+    return await get_demo(_, db)
 
 
 @router.post("/demo/reset")

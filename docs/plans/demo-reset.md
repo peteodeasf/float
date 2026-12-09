@@ -22,15 +22,19 @@ One admin button rebuilds the two demo families before each demo, so every live 
 
 ## Which practice
 
-The demo practice is named by the `DEMO_PRACTICE_ID` setting (a Railway variable). Peter creates
-the practice and the demo clinician in the admin dashboard as usual, sets his own password through
-the setup link, then sets the variable. No password is in the code.
+The demo practice is chosen on the admin dashboard's Demo card (Peter, 2026-12-09: easier than
+finding the practice's id for a Railway variable). It is marked by `"demo": true` in that practice's
+settings, and only one practice is marked at a time. Peter creates the practice and the demo
+clinician in the admin dashboard as usual, sets his own password through the setup link, then
+chooses the practice. No password is in the code.
+
+Choosing a practice is refused when it has a patient the reset did not make (any child whose email
+is not on the demo address).
 
 The reset refuses:
-- when `DEMO_PRACTICE_ID` is not set;
-- any practice other than that one (the reset function is given the practice and checks it);
-- when the practice has a patient the reset did not make (any child whose email is not on the
-  demo address), in case the variable is ever pointed at a real practice;
+- when no practice is chosen;
+- any practice other than the chosen one (the reset function is given the practice and checks it);
+- when the practice has a patient the reset did not make;
 - when the practice has no clinician.
 
 ## What the reset does

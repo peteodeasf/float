@@ -27,7 +27,7 @@ both the Ladder and Progress tabs. Any screen code that turns a time into a day 
 
 ## Also learned here: telling demo rows from real ones
 The reset deletes patients, so it refuses before deleting anything unless:
-- the practice is the one named by `DEMO_PRACTICE_ID`;
+- the practice is the one an admin chose on the Demo card (`"demo": true` in its settings);
 - every patient in it is on `@demo.example.com`;
 - no demo address is held by a login outside the practice (emails are unique, so the build would
   fail after the deletes).
