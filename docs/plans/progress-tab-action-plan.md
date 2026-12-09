@@ -3,6 +3,28 @@
 Step 3 of `action-plan-centred-treatment.md`. Mockup agreed with Peter 2026-11-28:
 https://claude.ai/artifact/3bRyryh7o8z9KDdaQ7TmqY#artboard-Progress and `#artboard-ProgressAll`.
 
+## Redesign, agreed 2026-12-08 (Peter chose design A)
+
+Mockup: https://claude.ai/artifact/K6xXcKznHZiMkZZzqpfNaY#artboard-Simple. It replaces the layout
+below once built. Not built yet: Peter says when.
+
+- One action plan at a time, with Earlier / Later buttons to step between plans.
+- One line of numbers at the top: exposures done of those due, tried but too hard, not done, coming
+  up, and how often the feared outcome happened.
+- **Exposures first, on their own.** One row per exposure on the plan, with a column for each day of
+  the plan. On a done day: two small bars, Belief in Prediction before and after, with the numbers,
+  and a small tick. Too hard, not done and coming up are small marks (◐ ✗ ○). A day with nothing
+  scheduled is blank. "Happened" replaces the tick on a day the feared outcome happened. At the end
+  of the row: times done, and times the feared outcome happened. The child's reason on a too-hard
+  day sits under the exposure's name.
+- **Everything else below, apart from the exposures:** one strip with the child's tools and
+  strategies, the parent's items (accommodation answers), and rewards. No rewards or tools in the
+  exposure rows.
+- No heavy filled checkmarks; the key is shown once.
+
+Not decided: whether Fear Level appears (left off the mockup), and where progress across plans
+(the graph, metrics over time) goes, since design A shows one plan at a time.
+
 ## What the therapist wants to see (Peter, 2026-11-28)
 
 - Did the child do each exposure, how often, on which days.
