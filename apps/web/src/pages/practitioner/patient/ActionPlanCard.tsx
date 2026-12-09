@@ -21,11 +21,10 @@ import { listTools, type ToolPage } from '../../../api/tools'
 import { btn, iconBtn, menuItem, menuPanel } from '../../../components/ui/buttons'
 import { SetupAndSchedule } from './SetupAndSchedule'
 import { localDay, pendingOn, setUpOn } from '../../../lib/planProgress'
-import { card, range } from './actionPlanCardStyle'
+import { card, cardHeader, pill, range } from './actionPlanCardStyle'
 import { DTBadge } from './shared'
 import { participantColors } from '../../../components/ui/participantColors'
 
-const cardHeader: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', padding: '12px 20px', borderBottom: '1px solid var(--float-border)' }
 // The editor's sections: a pale band with the Case Summary's teal heading, then named groups.
 // Mockup agreed with Peter 2026-11-27: https://claude.ai/artifact/3bRyryh7o8z9KDdaQ7TmqY.
 const sectionBand: CSSProperties = { padding: '12px 20px', background: 'var(--float-surface-muted)', borderBottom: '1px solid var(--float-border)' }
@@ -42,11 +41,6 @@ const field: CSSProperties = { fontFamily: 'inherit', fontSize: 12, padding: '6p
 const hint: CSSProperties = { fontSize: 12, color: 'var(--float-text-hint)', margin: 0 }
 const removeBtn: CSSProperties = { background: 'none', border: 'none', color: 'var(--float-text-hint)', cursor: 'pointer', fontSize: 14, padding: '0 2px' }
 const linkBtn: CSSProperties = { background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--float-primary)' }
-const pill = (tone: 'ready' | 'warn' | 'none'): CSSProperties => ({
-  fontSize: 11, fontWeight: 600, borderRadius: 'var(--float-radius-pill)', padding: '2px 8px', whiteSpace: 'nowrap',
-  color: tone === 'ready' ? 'var(--float-success)' : tone === 'warn' ? 'var(--float-warning)' : 'var(--float-text-secondary)',
-  background: tone === 'ready' ? 'var(--float-primary-light)' : 'var(--float-surface-sunken)',
-})
 
 // White, so it stands out on the gray group bar.
 const notSetUpPill: CSSProperties = { ...pill('none'), background: 'var(--float-surface)' }

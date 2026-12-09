@@ -1,13 +1,14 @@
 /**
- * The Progress tab (called Exposures until 2026-10-21). Since 2026-11-28 it is built around the
- * action plan: This plan / All plans, each exposure a small grid of its days (PlanProgress.tsx).
- * The graph stays: belief (or fear) over time, an overall trend plus a line per situation.
- * The summary numbers band and the week strip were replaced. docs/plans/progress-tab-action-plan.md
+ * The Progress tab (called Exposures until 2026-10-21). Built around one action plan at a time
+ * (PlanProgress.tsx, design A agreed 2026-12-08). The graph stays below it for now: belief (or fear)
+ * over time, a line per situation. docs/plans/progress-tab-action-plan.md
  *
  * Everything is derived from the patient's experiments and action plans, so it reflects work done in
  * any session or by the child in their own app.
  */
 import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { getActionPlans } from '../../../api/action_plans'
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts'
@@ -96,5 +97,13 @@ export function ProgressTab({ patientId, childName, experiments }: {
   </div>
   )
 
-  return <PlanProgress patientId={patientId} childName={childName} experiments={experiments} graph={graph} />
+  // Same query as PlanProgress (shared cache): show the graph once the plan card can sit above it.
+  const { data: plans } = useQuery({ queryKey: ['action-plans', patientId], queryFn: () => getActionPlans(patientId) })
+  if (!plans) return null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <PlanProgress patientId={patientId} childName={childName} experiments={experiments} />
+      {graph}
+    </div>
+  )
 }

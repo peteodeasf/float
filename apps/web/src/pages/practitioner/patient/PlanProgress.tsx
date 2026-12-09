@@ -1,291 +1,245 @@
 /**
- * The Progress tab's action plan view: This plan / All plans. Each exposure is a small grid, a
- * column per day, so it reads at a glance: did they do it (or try and find it too hard), Fear Level
- * and Belief before and after, and whether the feared outcome happened. Then the plan's other items.
- * Mockup agreed with Peter 2026-11-28: https://claude.ai/artifact/3bRyryh7o8z9KDdaQ7TmqY#artboard-Progress
+ * The Progress tab's action plan view (design A, agreed with Peter 2026-12-08). One plan at a time.
+ * The exposures come first, one row each, with a column for every day of the plan: on a done day,
+ * Belief in Prediction before and after as two small bars, and small marks for the rest. Below them,
+ * the rest of the plan: the child's tools, the parent's items and the rewards.
+ * Mockup: https://claude.ai/artifact/K6xXcKznHZiMkZZzqpfNaY#artboard-Simple
  * docs/plans/progress-tab-action-plan.md
  */
-import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { getActionPlans, type ActionPlan, type ActionPlanItem } from '../../../api/action_plans'
+import { getActionPlans, type ActionPlanItem } from '../../../api/action_plans'
 import type { PlannedExperiment } from '../../../api/treatment'
-import { chip } from '../../../components/ui/buttons'
+import { btn, panelLabel } from '../../../components/ui/buttons'
+import { participantColors } from '../../../components/ui/participantColors'
 import { answerInfo } from '../../../lib/accommodationAnswers'
 import {
-  columnsFor, countsOf, exposureRungs, localDay, planToShow, sharedPlans,
-  type Attempt, type Column, type Counts,
+  columnsFor, countsOf, exposureRungs, fearedOf, localDay, planDays, planToShow, sharedPlans,
+  type Attempt, type Column,
 } from '../../../lib/planProgress'
-import { card, range } from './actionPlanCardStyle'
+import { card, cardHeader, pill, range } from './actionPlanCardStyle'
 
 const MARK: Record<Attempt, { sign: string; color: string; label: string }> = {
   done: { sign: '✓', color: 'var(--float-success)', label: 'done' },
-  hard: { sign: '◐', color: 'var(--float-accent-purple-text)', label: 'tried, too hard' },
+  hard: { sign: '◐', color: 'var(--float-accent-purple-text)', label: 'too hard' },
   missed: { sign: '✗', color: 'var(--float-warning)', label: 'not done' },
   soon: { sign: '○', color: 'var(--float-text-hint)', label: 'coming up' },
 }
-const head: CSSProperties = { display: 'flex', alignItems: 'baseline', gap: 12, padding: '12px 20px', background: 'var(--float-surface-muted)', borderBottom: '1px solid var(--float-border)' }
-const th: CSSProperties = { fontSize: 11, fontWeight: 700, color: 'var(--float-text-secondary)', textAlign: 'center', padding: '6px 8px', borderBottom: '1px solid var(--float-border)', whiteSpace: 'nowrap' }
-const td: CSSProperties = { fontSize: 13, textAlign: 'center', padding: '7px 8px', borderBottom: '1px solid var(--float-surface-sunken)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }
-const rowLabel: CSSProperties = { ...td, textAlign: 'left', paddingLeft: 20, width: 130, fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--float-text-secondary)' }
-const eyebrow: CSSProperties = { fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--float-primary)' }
-const divider = '2px solid var(--float-border-strong)'
+const BEFORE = 'var(--float-primary-mid)'
+const AFTER = 'var(--float-primary)'
+const HAPPENED = 'var(--float-warning)'
+const PX_PER_POINT = 0.35 // a 100% belief is a 35px bar
 
-const dayLabel = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-const num = (v: number | null | undefined) => (v == null ? null : Math.round(Number(v)))
-const pair = (a: number | null | undefined, b: number | null | undefined, unit = '') =>
-  num(a) == null && num(b) == null ? '' : `${num(a) ?? '–'} → ${num(b) ?? '–'}${unit}`
+const muted = 'var(--float-text-secondary)'
+const line = '1px solid var(--float-border)'
+const faint = '1px solid var(--float-surface-sunken)'
+const head: CSSProperties = { fontSize: 11, fontWeight: 700, color: muted, textAlign: 'center', padding: '8px 2px 6px', borderBottom: line, whiteSpace: 'nowrap', background: 'var(--float-surface)' }
+const cellBase: CSSProperties = { padding: '6px 2px', borderBottom: faint, verticalAlign: 'bottom', textAlign: 'center' }
+const markText: CSSProperties = { display: 'block', height: 14, lineHeight: '14px', fontSize: 11, fontWeight: 700 }
+const total: CSSProperties = { fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--float-text-strong)' }
+const of: CSSProperties = { fontSize: 12, fontWeight: 500, color: muted }
 
-export function PlanProgress({ patientId, childName, experiments, graph }: {
-  patientId: string; childName: string; experiments: PlannedExperiment[]; graph: ReactNode
+const weekday = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
+const dayHead = (day: string) => `${weekday(day)} ${Number(day.slice(8))}`
+const shortDay = (iso: string) => dayHead(localDay(iso))
+const pct = (v: number | null | undefined) => (v == null ? null : Math.round(Number(v)))
+
+export function PlanProgress({ patientId, childName, experiments }: {
+  patientId: string; childName: string; experiments: PlannedExperiment[]
 }) {
   const { data: plans } = useQuery({ queryKey: ['action-plans', patientId], queryFn: () => getActionPlans(patientId) })
-  const [view, setView] = useState<'plan' | 'all'>('plan')
   const [picked, setPicked] = useState<string | null>(null)
-  const today = localDay(new Date().toISOString())
+  const today = localDay(new Date())
 
   if (!plans) return null
   const shared = sharedPlans(plans)
   if (shared.length === 0) {
-    return <>
-      <div style={{ ...card, padding: 20, fontSize: 13, color: 'var(--float-text-hint)' }}>No action plan has been shared yet. Progress shows here once one is.</div>
-      {graph}
-    </>
+    return <div style={{ ...card, padding: 20, fontSize: 13, color: 'var(--float-text-hint)' }}>No action plan has been shared yet. Progress shows here once one is.</div>
   }
   const showing = shared.find(p => p.id === picked) ?? planToShow(plans)!
-  const earlier = [...shared].reverse().filter(p => p.id !== showing.id)
+  const at = shared.indexOf(showing)
+  const days = planDays(showing)
+  const rows = exposureRungs([showing]).map(r => ({ ...r, cols: columnsFor(r.id, showing, plans, experiments, today) }))
+  const all = rows.flatMap(r => r.cols)
+  const c = countsOf(all)
+  const feared = fearedOf(all)
+  const items = (match: (i: ActionPlanItem) => boolean) => showing.items.filter(match)
 
-  const switcher = (
-    <div data-walkthrough="progress-switch" style={{ display: 'flex', gap: 6 }}>
-      {(['plan', 'all'] as const).map(v => (
-        <button key={v} onClick={() => setView(v)} aria-pressed={view === v} style={chip(view === v)}>
-          {v === 'plan' ? 'This plan' : 'All plans'}
-        </button>
-      ))}
+  const stat = (n: ReactNode, label: string, color: string) => (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, padding: '10px 20px', whiteSpace: 'nowrap' }}>
+      <b style={{ fontSize: 18, fontWeight: 700, color, fontVariantNumeric: 'tabular-nums' }}>{n}</b>
+      <span style={{ fontSize: 12, color: muted }}>{label}</span>
     </div>
-  )
-  const legend = (
-    <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--float-text-secondary)', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-      {(Object.keys(MARK) as Attempt[]).map(a => <span key={a}><b style={{ color: MARK[a].color }}>{MARK[a].sign}</b> {MARK[a].label}</span>)}
-    </span>
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        {switcher}
-        <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--float-text)' }}>
-          {view === 'plan'
-            ? `Action plan · ${range(showing)}`
-            : `${shared.length} action plan${shared.length === 1 ? '' : 's'} · ${range({ starts_on: shared[0].starts_on, ends_on: shared[shared.length - 1].ends_on })}`}
-        </span>
-        {view === 'plan' && showing.state !== 'closed' && <span style={{ fontSize: 11, fontWeight: 600, borderRadius: 'var(--float-radius-pill)', padding: '2px 8px', color: 'var(--float-success)', background: 'var(--float-primary-light)' }}>{showing.state === 'upcoming' ? 'Starts soon' : 'Current'}</span>}
-        {view === 'plan' && picked && <button onClick={() => setPicked(null)} style={{ fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--float-primary)', background: 'none', border: 0, cursor: 'pointer' }}>Back to the current plan</button>}
-        {legend}
-      </div>
-
-      {view === 'plan' ? <>
-        {exposureRungs([showing]).map(r => (
-          <ExposureGrid key={r.id} name={r.name} groups={[{ plan: null, cols: columnsFor(r.id, showing, plans, experiments, today) }]} />
-        ))}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-          <ItemBox title={`${childName}'s to-dos`} items={showing.items.filter(i => i.kind === 'tool' && !i.parent_only)} render={i => tickCell(i)} />
-          <ItemBox title="Parent" items={showing.items.filter(i => i.kind === 'accommodation' || i.kind === 'parent_instruction' || (i.kind === 'tool' && !!i.parent_only))}
-            render={i => parentCell(i)} />
-          <ItemBox title="Rewards" items={showing.items.filter(i => i.kind === 'reward')} render={i => tickCell(i, 'Given')} />
-        </div>
-        {graph}
-        {earlier.length > 0 && (
-          <div style={{ ...card, padding: '12px 20px' }}>
-            <div style={{ ...eyebrow, color: 'var(--float-text-secondary)', marginBottom: 4 }}>{picked ? 'Other action plans' : 'Earlier action plans'}</div>
-            {earlier.map((p, n) => {
-              const c = sumCounts(exposureRungs([p]).map(r => countsOf(columnsFor(r.id, p, plans, experiments, today))))
-              return (
-                <button key={p.id} onClick={() => setPicked(p.id)}
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', fontFamily: 'inherit', fontSize: 13.5, background: 'none', border: 0, borderBottom: n < earlier.length - 1 ? '1px solid var(--float-surface-sunken)' : 0, cursor: 'pointer', textAlign: 'left' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--float-text)' }}>{range(p)}</span>
-                  <span style={{ color: 'var(--float-text-secondary)' }}>Exposures tried {c.tried} of {c.of}</span>
-                  <span style={{ marginLeft: 'auto', color: 'var(--float-text-hint)' }} aria-hidden="true">›</span>
-                </button>
-              )
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ ...card, overflow: 'hidden' }}>
+        <div style={cardHeader}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span className="text-sm font-semibold text-slate-700">Action plan</span>
+            <span style={{ fontSize: 12, color: 'var(--float-border-strong)' }}>&middot;</span>
+            <span style={{ fontSize: 13, color: muted }}>{range(showing)}</span>
+            <span style={pill(showing.state === 'closed' ? 'none' : 'ready')}>{showing.state === 'closed' ? 'Closed' : showing.state === 'upcoming' ? 'Starts soon' : 'Current'}</span>
+          </div>
+          <div data-walkthrough="progress-plan-nav" style={{ display: 'flex', gap: 8 }}>
+            {([[-1, '‹ Earlier'], [1, 'Later ›']] as const).map(([step, label]) => {
+              const to = shared[at + step]
+              return <button key={label} disabled={!to} onClick={() => setPicked(to.id)} style={btn('secondary', 'sm')}>{label}</button>
             })}
           </div>
-        )}
-      </> : <>
-        {exposureRungs(plans).map(r => (
-          <ExposureGrid key={r.id} name={r.name} groups={shared.map(p => ({ plan: p, cols: columnsFor(r.id, p, plans, experiments, today) })).filter(g => g.cols.length > 0)} />
-        ))}
-        <AllItems plans={shared} childName={childName} />
-        {graph}
-      </>}
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', borderBottom: line }}>
+          {stat(`${c.done} of ${c.of}`, 'exposures done', 'var(--float-primary)')}
+          {stat(c.hard, 'tried, too hard', MARK.hard.color)}
+          {stat(c.missed, 'not done', MARK.missed.color)}
+          {stat(c.soon, 'coming up', muted)}
+          {feared.of > 0 && stat(`${feared.happened} of ${feared.of}`, 'feared outcome happened', HAPPENED)}
+        </div>
+
+        {rows.length === 0
+          ? <p style={{ margin: 0, padding: '14px 20px', fontSize: 13, color: 'var(--float-text-hint)' }}>No exposures on this plan.</p>
+          : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={{ ...head, textAlign: 'left', paddingLeft: 20, minWidth: 220 }}>Exposure</th>
+                    {days.map(d => <th key={d} style={{ ...head, width: 54, minWidth: 46 }}>{dayHead(d)}</th>)}
+                    <th style={{ ...head, width: 56 }}>Done</th>
+                    <th style={{ ...head, width: 130, paddingRight: 20, whiteSpace: 'normal' }}>Feared outcome happened</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(r => <ExposureRow key={r.id} name={r.name} cols={r.cols} days={days} />)}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', fontSize: 12, color: muted, padding: '8px 20px', borderTop: line, background: 'var(--float-surface-muted)' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <span style={{ width: 10, height: 10, borderRadius: 2, background: BEFORE }} /><span style={{ width: 10, height: 10, borderRadius: 2, background: AFTER }} />
+            Belief in Prediction, before and after
+          </span>
+          <span><b style={{ color: HAPPENED }}>Happened</b> feared outcome happened</span>
+          <span style={{ marginLeft: 'auto', display: 'flex', gap: 12 }}>
+            {(Object.keys(MARK) as Attempt[]).map(a => <span key={a}><b style={{ color: MARK[a].color }}>{MARK[a].sign}</b> {MARK[a].label}</span>)}
+          </span>
+        </div>
+      </div>
+
+      <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+        <ItemList title={`${childName} · tools and strategies`} color={participantColors('child').text}
+          items={items(i => i.kind === 'tool' && !i.parent_only)} render={i => tick(i)} first />
+        <ItemList title="Parent" color={participantColors('parent').text}
+          items={items(i => i.kind === 'accommodation' || i.kind === 'parent_instruction' || (i.kind === 'tool' && !!i.parent_only))} render={parentState} />
+        <ItemList title="Rewards" color="var(--float-primary)" items={items(i => i.kind === 'reward')} render={i => tick(i, 'Given')} />
+      </div>
+
     </div>
   )
 }
 
-function sumCounts(cs: Counts[]): Counts {
-  return cs.reduce((a, c) => ({ tried: a.tried + c.tried, done: a.done + c.done, hard: a.hard + c.hard, missed: a.missed + c.missed, of: a.of + c.of }),
-    { tried: 0, done: 0, hard: 0, missed: 0, of: 0 })
+/** One exposure: its name (and any too-hard reasons), a cell per day of the plan, then its totals. */
+function ExposureRow({ name, cols, days }: { name: string; cols: Column[]; days: string[] }) {
+  const c = countsOf(cols)
+  const feared = fearedOf(cols)
+  const reasons = cols.filter(x => x.attempt === 'hard' && x.exp.too_hard_reason)
+  return (
+    <tr>
+      <td style={{ ...cellBase, textAlign: 'left', paddingLeft: 20, verticalAlign: 'middle' }}>
+        <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--float-text-strong)', lineHeight: 1.3 }}>{name}</div>
+        {reasons.map(x => (
+          <div key={x.exp.id} style={{ fontSize: 12, color: MARK.hard.color, marginTop: 2 }}>{dayHead(x.day)}, too hard: "{x.exp.too_hard_reason}"</div>
+        ))}
+      </td>
+      {days.map(d => (
+        <td key={d} style={cellBase}>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
+            {cols.filter(x => x.day === d).map(x => <DayMark key={x.exp.id} col={x} />)}
+          </div>
+        </td>
+      ))}
+      <td style={cellBase}>{c.of > 0 && <span style={total}>{c.done}<span style={of}>/{c.of}</span></span>}</td>
+      <td style={{ ...cellBase, paddingRight: 20 }}>
+        {feared.of > 0 && <span style={{ ...total, color: feared.happened ? HAPPENED : 'var(--float-success)' }}>{feared.happened}<span style={of}>/{feared.of}</span></span>}
+      </td>
+    </tr>
+  )
 }
 
-/** One exposure: its header counts and a column per day, grouped by plan in the All plans view. */
-function ExposureGrid({ name, groups }: { name: string; groups: { plan: ActionPlan | null; cols: Column[] }[] }) {
-  const cols = groups.flatMap(g => g.cols)
-  const c = countsOf(cols)
-  const soon = cols.length - c.of
-  const big = (n: number, color: string) => <b style={{ color, fontSize: 14 }}>{n}</b>
-  const starts = new Set(groups.filter(g => g.plan).map(g => g.cols[0]?.exp.id))
-  const cell = (col: Column, children: ReactNode) => (
-    <td key={col.exp.id} style={{ ...td, borderLeft: starts.has(col.exp.id) ? divider : undefined }}>{children}</td>
-  )
-  const row = (label: string, render: (col: Column) => ReactNode) => (
-    <tr><td style={rowLabel}>{label}</td>{cols.map(col => cell(col, render(col)))}<td style={{ ...td, width: '100%' }} /></tr>
-  )
-  const done = (col: Column) => col.attempt === 'done'
+/** One time on one day: Belief bars when done, then a small mark. */
+function DayMark({ col }: { col: Column }) {
+  const before = pct(col.exp.bip_before), after = pct(col.exp.bip_after)
+  const happened = col.attempt === 'done' && col.exp.feared_outcome_occurred
+  const label = col.attempt === 'done'
+    ? `Done${before != null ? `, belief ${before}%` : ''}${after != null ? ` to ${after}%` : ''}${happened ? ', feared outcome happened' : ''}`
+    : MARK[col.attempt].label
   return (
-    <div style={{ ...card, overflow: 'hidden' }}>
-      <div style={head}>
-        <span style={{ flex: 1, fontSize: 14.5, fontWeight: 700, color: 'var(--float-text)' }}>{name}</span>
-        <span style={{ fontSize: 13, color: 'var(--float-text-secondary)' }}>
-          {c.of === 0 && soon === 0
-            ? 'Not scheduled or done in these dates'
-            : <>Tried {big(c.tried, 'var(--float-primary)')} of {c.of} · Done {big(c.done, 'var(--float-primary)')} · Too hard {big(c.hard, MARK.hard.color)} · Not done {big(c.missed, MARK.missed.color)}{soon > 0 ? ` · ${soon} coming up` : ''}</>}
-        </span>
-      </div>
-      {cols.length > 0 && (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              {groups.some(g => g.plan) && (
-                <tr>
-                  <th style={{ ...th, background: 'var(--float-surface-muted)' }} />
-                  {groups.map(g => (
-                    <th key={g.plan!.id} colSpan={g.cols.length} style={{ ...th, ...eyebrow, fontSize: 10.5, background: 'var(--float-surface-muted)', borderLeft: divider }}>
-                      {range(g.plan!)}{g.plan!.state === 'current' ? ' · current' : ''}
-                    </th>
-                  ))}
-                  <th style={{ ...th, background: 'var(--float-surface-muted)' }} />
-                </tr>
-              )}
-              <tr>
-                <th style={{ ...th, textAlign: 'left', paddingLeft: 20, width: 130 }} />
-                {cols.map(col => <th key={col.exp.id} style={{ ...th, borderLeft: starts.has(col.exp.id) ? divider : undefined }}>{dayLabel(col.day)}</th>)}
-                <th style={th} />
-              </tr>
-            </thead>
-            <tbody>
-              {row('Did it', col => (
-                <span style={{ color: MARK[col.attempt].color, fontWeight: 800 }}>
-                  {MARK[col.attempt].sign}{col.attempt === 'hard' && <span style={{ fontSize: 12, fontWeight: 700 }}> Too hard</span>}
-                  {col.attempt === 'hard' && col.exp.too_hard_reason && (
-                    <div style={{ fontSize: 11, fontWeight: 400, color: 'var(--float-text-secondary)', marginTop: 2, whiteSpace: 'normal', maxWidth: 140 }}>"{col.exp.too_hard_reason}"</div>
-                  )}
-                </span>
-              ))}
-              {row('Fear Level', col => (done(col) ? pair(col.exp.distress_thermometer_expected, col.exp.distress_thermometer_actual) : ''))}
-              {row('Belief', col => (done(col) ? pair(col.exp.bip_before, col.exp.bip_after, '%') : ''))}
-              {row('Feared outcome', col => (done(col) && col.exp.feared_outcome_occurred != null ? (col.exp.feared_outcome_occurred ? 'Yes' : 'No') : ''))}
-            </tbody>
-          </table>
+    <div aria-label={label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+      {col.attempt === 'done' && (before != null || after != null) && (
+        <div style={{ height: 42, display: 'flex', alignItems: 'flex-end', gap: 3 }} aria-hidden="true">
+          {before != null && <Bar value={before} color={BEFORE} />}
+          {after != null && <Bar value={after} color={AFTER} />}
         </div>
       )}
+      <span style={{ ...markText, color: happened ? HAPPENED : MARK[col.attempt].color }} aria-hidden="true">{happened ? 'Happened' : MARK[col.attempt].sign}</span>
     </div>
   )
 }
 
-type Cell = { sign?: string; color?: string; text: string; lines?: { who: string; info: ReturnType<typeof answerInfo> }[] }
+function Bar({ value, color }: { value: number; color: string }) {
+  return (
+    <div style={{ width: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, fontSize: 10, fontWeight: 700, color: 'var(--float-text)', fontVariantNumeric: 'tabular-nums' }}>
+      {value}
+      <i style={{ display: 'block', width: 12, height: Math.max(2, Math.round(value * PX_PER_POINT)), background: color, borderRadius: '2px 2px 0 0' }} />
+    </div>
+  )
+}
 
-function tickCell(i: ActionPlanItem, doneText?: string): Cell {
+type State = { sign: string; color: string; text: ReactNode }
+const notYet = (text: string): State => ({ sign: '○', color: 'var(--float-text-hint)', text })
+
+function tick(i: ActionPlanItem, doneWord?: string): State {
   return i.done
-    ? { sign: '✓', color: 'var(--float-success)', text: `${doneText ? `${doneText} ` : ''}${i.done_at ? shortDay(i.done_at) : ''}`.trim() }
-    : { sign: '✗', color: 'var(--float-warning)', text: doneText ? 'Not given' : '' }
+    ? { sign: '✓', color: 'var(--float-success)', text: `${doneWord ? `${doneWord} ` : ''}${i.done_at ? shortDay(i.done_at) : ''}`.trim() }
+    : notYet(doneWord ? 'Not given' : 'Not yet')
 }
 
 /** An accommodation: each answer and who gave it. Anything else: its tick. */
-function parentCell(i: ActionPlanItem): Cell {
+function parentState(i: ActionPlanItem): State {
   if (i.kind === 'accommodation') {
-    const lines = (i.answers ?? []).map(a => ({ who: a.by === 'parent' ? a.email ?? 'Parent' : 'Clinician', info: answerInfo(a.answer) }))
-    return { text: '', lines }
+    const answers = (i.answers ?? []).map(a => ({ who: a.by === 'parent' ? a.email ?? 'Parent' : 'Clinician', info: answerInfo(a.answer) }))
+    if (answers.length === 0) return notYet('No answer yet')
+    return {
+      sign: '~', color: answers[0].info?.color ?? muted,
+      text: answers.map((a, n) => <div key={n}>{a.who} <b style={{ color: a.info?.color }}>{a.info?.label}</b></div>),
+    }
   }
   // Parents cannot tick a how-to-help line yet; a tick here is the clinician's.
-  if (i.kind === 'parent_instruction' && !i.done) return { text: 'No tick' }
-  return tickCell(i)
+  if (i.kind === 'parent_instruction' && !i.done) return notYet('No tick')
+  return tick(i)
 }
 
-function ItemBox({ title, items, render }: { title: string; items: ActionPlanItem[]; render: (i: ActionPlanItem) => Cell }) {
+function ItemList({ title, color, items, render, first }: {
+  title: string; color: string; items: ActionPlanItem[]; render: (i: ActionPlanItem) => State; first?: boolean
+}) {
   return (
-    <div style={{ ...card, padding: '12px 18px' }}>
-      <div style={{ ...eyebrow, marginBottom: 4 }}>{title}</div>
-      {items.length === 0 && <p style={{ margin: '6px 0', fontSize: 12.5, color: 'var(--float-text-hint)' }}>None on this plan.</p>}
+    <div style={{ padding: '12px 20px', borderLeft: first ? undefined : '1px solid var(--float-surface-sunken)' }}>
+      <div style={{ ...panelLabel, color, marginBottom: 2 }}>{title}</div>
+      {items.length === 0 && <p style={{ margin: '5px 0', fontSize: 12.5, color: 'var(--float-text-hint)' }}>None on this plan.</p>}
       {items.map((i, n) => {
-        const c = render(i)
+        const s = render(i)
         return (
-          <div key={i.id} style={{ padding: '7px 0', fontSize: 13.5, borderBottom: n < items.length - 1 ? '1px solid var(--float-surface-sunken)' : 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 18, textAlign: 'center', fontWeight: 800, color: c.color ?? 'var(--float-text-hint)' }}>{c.sign ?? (c.lines?.length ? '' : '–')}</span>
+          <div key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 13.5, borderBottom: n < items.length - 1 ? faint : undefined }}>
+            <b style={{ width: 14, textAlign: 'center', fontSize: 12, flex: 'none', color: s.color }}>{s.sign}</b>
             <span style={{ flex: 1, color: 'var(--float-text)' }}>{i.label}</span>
-            <span style={{ fontSize: 12, color: c.color && c.sign !== '✗' ? 'var(--float-text-secondary)' : 'var(--float-text-hint)' }}>{c.text}</span>
-          </div>
-          {c.lines?.map(l => (
-            <div key={l.who} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '3px 0 0 28px', fontSize: 12, color: 'var(--float-text-secondary)' }}>
-              <span>{l.who}</span><b style={{ color: l.info?.color }}>{l.info?.label}</b>
-            </div>
-          ))}
+            <span style={{ fontSize: 12, color: muted, textAlign: 'right' }}>{s.text}</span>
           </div>
         )
       })}
-    </div>
-  )
-}
-
-/** All plans: the to-dos, parent items and rewards in one table, a column per plan. */
-function AllItems({ plans, childName }: { plans: ActionPlan[]; childName: string }) {
-  const groups: { title: string; match: (i: ActionPlanItem) => boolean; render: (i: ActionPlanItem) => Cell }[] = [
-    { title: `${childName}'s to-dos`, match: i => i.kind === 'tool' && !i.parent_only, render: i => tickCell(i) },
-    { title: 'Parent', match: i => i.kind === 'accommodation' || i.kind === 'parent_instruction' || (i.kind === 'tool' && !!i.parent_only), render: i => parentCell(i) },
-    { title: 'Rewards', match: i => i.kind === 'reward', render: i => tickCell(i, 'Given') },
-  ]
-  // The same line on several plans is one row: its link, else its wording.
-  const keyOf = (i: ActionPlanItem) => `${i.kind}:${i.accommodation_behavior_id ?? i.tool_example_id ?? i.tool_id ?? ''}:${i.label}`
-  return (
-    <div style={{ ...card, overflow: 'hidden' }}>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr>
-              <th style={{ ...th, textAlign: 'left', paddingLeft: 20 }} />
-              {plans.map(p => <th key={p.id} style={{ ...th, borderLeft: divider }}>{range(p)}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map(g => {
-              const rows = new Map<string, ActionPlanItem>()
-              for (const p of plans) for (const i of p.items) if (g.match(i) && !rows.has(keyOf(i))) rows.set(keyOf(i), i)
-              if (rows.size === 0) return null
-              return (
-                <Fragment key={g.title}>
-                  <tr><td colSpan={plans.length + 1} style={{ ...td, ...eyebrow, textAlign: 'left', paddingLeft: 20, background: 'var(--float-surface-muted)' }}>{g.title}</td></tr>
-                  {[...rows].map(([k, first]) => (
-                    <tr key={k}>
-                      <td style={{ ...td, textAlign: 'left', paddingLeft: 20, fontWeight: 600, whiteSpace: 'normal' }}>{first.label}</td>
-                      {plans.map(p => {
-                        const i = p.items.find(x => keyOf(x) === k)
-                        const c = i ? g.render(i) : null
-                        return (
-                          <td key={p.id} style={{ ...td, borderLeft: divider, color: c?.color ?? 'var(--float-text-hint)', fontWeight: c?.sign ? 700 : 400 }}>
-                            {c?.lines?.length
-                              ? c.lines.map(l => <div key={l.who} style={{ fontSize: 12 }}><span style={{ color: 'var(--float-text-secondary)', fontWeight: 400 }}>{l.who}</span> <b style={{ color: l.info?.color }}>{l.info?.label}</b></div>)
-                              : c ? `${c.sign ?? ''} ${c.text}`.trim() || '–' : '–'}
-                          </td>
-                        )
-                      })}
-                    </tr>
-                  ))}
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
     </div>
   )
 }

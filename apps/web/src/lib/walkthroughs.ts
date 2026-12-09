@@ -127,12 +127,12 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
 
   progress: {
     title: 'How progress works',
-    for: 'How the family got on with the action plan: each exposure, the to-dos, the parent and the rewards.',
+    for: "How the family got on with an action plan: each exposure first, then the tools, the parent's items and the rewards.",
     before: 'Share an action plan with the family first, with exposures on it.',
     steps: [
-      { title: 'This plan or All plans', body: 'This plan is the one running now. All plans puts every plan side by side.', show: 'progress-switch' },
-      { id: 'exposures', title: 'Read each exposure', body: 'A column per day it was scheduled or done: ✓ done, ◐ tried but too hard, ✗ not done, ○ coming up. Below: Fear Level and Belief before and after, and whether the feared outcome happened.' },
-      { title: 'Check the rest of the plan', body: "The child's to-dos, the parent's accommodations with each answer and who gave it, and whether each reward was given." },
+      { title: 'Pick the plan', body: 'The tab opens on the plan running now. Click Earlier or Later to see another plan.', show: 'progress-plan-nav' },
+      { id: 'exposures', title: 'Read each exposure', body: 'One row per exposure, with a column for each day of the plan. A done day shows Belief in Prediction before and after as two bars. ◐ is tried but too hard, ✗ is not done and ○ is coming up. "Happened" means the feared outcome happened that time.' },
+      { title: 'Check the rest of the plan', body: "Below the exposures: the child's tools and strategies, the parent's accommodations with each answer, and whether each reward was given." },
       { title: 'Switch the graph', body: 'Progress over time has one line per situation. Choose Belief in Prediction or Fear Level.', show: 'graph-metric' },
     ],
     seesLabel: 'What the family sees',
