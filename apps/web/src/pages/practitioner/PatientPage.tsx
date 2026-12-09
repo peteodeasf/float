@@ -4,7 +4,7 @@ import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/rea
 import { closePatient, reopenPatient, startMaintenance, endMaintenance, getPatient, getMessages, markMessageRead, sendMessage, getOneParentsMessages, listParents, sendParentMessage, updatePatient } from '../../api/patients'
 import {
   getTreatmentPlan, getTriggers, createTreatmentPlan, createTrigger,
-  updatePlanNickname, updateTrigger, deleteTrigger,
+  updateTrigger, deleteTrigger,
   getSituationDownwardArrow,
   getPatientExperiments, searchSituationLibrary, getPlanRungs, getBehaviors, listPatientDownwardArrows, type DownwardArrow
 } from '../../api/treatment'
@@ -288,8 +288,6 @@ export default function PatientPage() {
     new URLSearchParams(window.location.search).get('edit') === '1' ? 'conversation' : 'ladder'
   )
   const [deleteTriggerError, setDeleteTriggerError] = useState<string | null>(null)
-  const [editingNickname, setEditingNickname] = useState(false)
-  const [nicknameVal, setNicknameVal] = useState('')
   // Two recipient rows for the monitoring form — a label and an email each (two-parent monitoring).
   const [recipients, setRecipients] = useState<{ label: string; email: string }[]>([
     { label: '', email: '' },
@@ -557,10 +555,6 @@ export default function PatientPage() {
 
   // Mutations
   const createPlanMut = useMutation({ mutationFn: () => createTreatmentPlan(patientId!, { clinical_track: 'exposure', parent_visibility_level: 'summary' }), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plan', patientId] }) })
-  const nicknameMut = useMutation({
-    mutationFn: () => updatePlanNickname(patientId!, plan!.id, nicknameVal.trim()),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['plan', patientId] }); setEditingNickname(false) }
-  })
   // Situation library suggestions (select-from-list; typing a new name still creates one)
   const { data: sitSuggestions } = useQuery({
     queryKey: ['situation-library', newTriggerName.trim()],
@@ -1051,7 +1045,6 @@ export default function PatientPage() {
     })),
     rungs: rungRows.length,
     rungsRated: rungRows.filter(r => r.distress_thermometer_when_refraining != null).length,
-    nickname: plan?.nickname ?? null,
     exposuresPlanned: experiments.length,
     exposuresDone: experiments.filter(e => e.status === 'completed').length,
     highConfidence: experiments.some(e => e.confidence_level === 'high'),
@@ -1267,29 +1260,6 @@ export default function PatientPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span className="text-sm font-semibold text-slate-700">Treatment Plan</span>
           {/* No status pill ("setup"/"active") here: Peter, #48 — it made no sense to clinicians. */}
-          <span style={{ fontSize: '12px', color: 'var(--float-border-strong)' }}>&middot;</span>
-          {editingNickname ? (
-            <>
-              <input value={nicknameVal} onChange={e => setNicknameVal(e.target.value)} placeholder="Nickname"
-                className="text-xs border border-slate-200 rounded" autoFocus
-                style={{ padding: '3px 8px', width: '140px' }}
-                onKeyDown={e => { if (e.key === 'Enter' && nicknameVal.trim()) nicknameMut.mutate(); if (e.key === 'Escape') setEditingNickname(false) }} />
-              {/* Save was 11px teal text; a Save should look like a button. */}
-              <button onClick={() => nicknameMut.mutate()} disabled={!nicknameVal.trim() || nicknameMut.isPending} style={btn('primary', 'sm')}>Save</button>
-              <button onClick={() => setEditingNickname(false)} style={btn('quiet', 'sm')}>Cancel</button>
-            </>
-          ) : plan.nickname ? (
-            <>
-              <span style={{ fontSize: '13px', fontStyle: 'italic', color: 'var(--float-primary)' }}>
-                &ldquo;{plan.nickname}&rdquo;
-              </span>
-              <button onClick={() => { setNicknameVal(plan.nickname || ''); setEditingNickname(true) }}
-                className="text-[11px] text-slate-400 hover:text-teal-600 bg-transparent border-none cursor-pointer">edit</button>
-            </>
-          ) : (
-            <button onClick={() => { setNicknameVal(''); setEditingNickname(true) }}
-              className="text-[11px] text-teal-600 font-medium bg-transparent border-none cursor-pointer">+ Add nickname</button>
-          )}
         </div>
         {/* The two co-located, child-facing interviews. Both launch from here — the downward
             arrow is its own mode, not a detour inside session mode. */}
@@ -1619,7 +1589,6 @@ export default function PatientPage() {
                   {[
                     patient.age ? `Age ${patient.age}` : null,
                     patient.gender || null,
-                    plan?.nickname ? `Nickname: “${plan.nickname}”` : null,
                   ].filter(Boolean).join(' · ')}
                 </div>
               </div>

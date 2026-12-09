@@ -62,7 +62,6 @@ export interface GuideInput {
   /** Rungs on the ladder, and how many have a Fear Level for doing the situation without the behavior. */
   rungs: number
   rungsRated: number
-  nickname: string | null
   /** Exposures set up (any state), and done. */
   exposuresPlanned: number
   exposuresDone: number
@@ -166,7 +165,9 @@ function goalsFor(step: Step, d: GuideInput): Goal[] {
         ticked('help', `Ask what ${name} wants help with`, 'In their own words'),
         ticked('situations', `List ${name}'s own trigger situations`, 'Added to the plan', 'Use the monitoring to prompt, and write down what the child says.'),
         ticked('fear-level', 'Teach and practice the Fear Level', 'Practice on one of their own moments'),
-        tracked('nickname', `Help ${name} choose a nickname`, d.nickname ? d.nickname : `${name} may decide later`, !!d.nickname,
+        // Ticked by the clinician: the nickname is no longer saved on the plan or shown in the
+        // clinician app (Peter, 2026-12-09: it comes back later as a tool or strategy).
+        ticked('nickname', `Help ${name} choose a nickname`, `${name} may decide later`,
           'Friendly, not scary. It can wait if the child wants to think about it.'),
         tracked('behaviors', 'Match the behaviors to each situation', sits.length ? `${covered} of ${sits.length} situations` : 'Add the situations first',
           sits.length > 0 && covered === sits.length, 'Safety behaviors, avoidance and rituals. Go down the list together, like detectives.'),
@@ -220,7 +221,6 @@ function dataFloor(d: GuideInput): number {
   if (d.phase === 'maintenance' || d.phase === 'closed') return STEPS.indexOf('ending')
   if (d.exposuresDone > 0) return STEPS.indexOf('weekly')
   if (d.exposuresPlanned > 0) return STEPS.indexOf('child_first')
-  if (d.nickname) return STEPS.indexOf('parent_child')
   return 0
 }
 

@@ -12,7 +12,7 @@ const base: GuideInput = {
     { name: 'School drop-off', fear: 7, fearedOutcome: null, behaviors: 2 },
     { name: 'Ordering at a restaurant', fear: 5, fearedOutcome: 'He will be laughed at', behaviors: 1 },
   ],
-  rungs: 3, rungsRated: 0, nickname: null, exposuresPlanned: 0, exposuresDone: 0, highConfidence: false,
+  rungs: 3, rungsRated: 0, exposuresPlanned: 0, exposuresDone: 0, highConfidence: false,
   accommodations: 0, accommodationsChildRated: 0, entries: [], ticks: {},
 }
 const partOneDone: GuideInput = { ...base, ladderSituations: base.ladderSituations.map(s => ({ ...s, fearedOutcome: 'x' })) }
@@ -46,7 +46,6 @@ describe('where the guide places a patient', () => {
   })
 
   it('jumps ahead when later work shows in the data', () => {
-    expect(guideFor({ ...base, nickname: 'Worry Bug' }).stage).toBe('parent_child')
     expect(guideFor({ ...base, exposuresPlanned: 1 }).stage).toBe('child_first')
     expect(guideFor({ ...base, exposuresPlanned: 2, exposuresDone: 1 }).stage).toBe('weekly')
     expect(guideFor({ ...base, phase: 'maintenance', exposuresDone: 9 }).stage).toBe('ending')
@@ -75,7 +74,7 @@ describe('the clinician ticks what Float cannot see', () => {
   })
 
   it('does not list goals from stages the data skipped past', () => {
-    const g = guideFor({ ...partOneDone, nickname: 'Worry Bug', exposuresPlanned: 2, exposuresDone: 1 })
+    const g = guideFor({ ...partOneDone, exposuresPlanned: 2, exposuresDone: 1 })
     expect(g.stage).toBe('weekly')
     expect(g.earlier).toEqual([])
   })
@@ -96,17 +95,18 @@ describe('the clinician ticks what Float cannot see', () => {
 })
 
 describe('the parent and child meeting', () => {
-  const atSession2 = { ...base, nickname: null, ticks: { [movedOnKey('parent_meeting.1')]: true, [movedOnKey('parent_meeting.2')]: true } }
+  const atSession2 = { ...base, ticks: { [movedOnKey('parent_meeting.1')]: true, [movedOnKey('parent_meeting.2')]: true } }
 
-  it('the nickname ticks itself when it is saved on the plan', () => {
-    const goal = (d: GuideInput) => guideFor(d).goals.find(g => g.key === goalKey('parent_child', 'nickname'))!
-    expect(goal(atSession2).done).toBe(false)
-    expect(goal({ ...atSession2, nickname: 'Worry Bug' }).done).toBe(true)
+  it('the clinician ticks the nickname: it is not saved on the plan', () => {
+    const key = goalKey('parent_child', 'nickname')
+    const goal = (d: GuideInput) => guideFor(d).goals.find(g => g.key === key)!
+    expect([goal(atSession2).done, goal(atSession2).byClinician]).toEqual([false, true])
+    expect(goal({ ...atSession2, ticks: { ...atSession2.ticks, [key]: true } }).done).toBe(true)
   })
 
   it('the child rating the accommodations shows only with accommodations, and does not hold the stage', () => {
     expect(guideFor(atSession2).goals.some(g => g.key.endsWith('accommodation-ratings'))).toBe(false)
-    const d = { ...atSession2, nickname: 'Worry Bug', accommodations: 4, accommodationsChildRated: 1 }
+    const d = { ...atSession2, accommodations: 4, accommodationsChildRated: 1 }
     const rating = guideFor(d).goals.find(g => g.key.endsWith('accommodation-ratings'))!
     expect([rating.done, rating.canWait]).toEqual([false, true])
     const others = guideFor(d).goals.filter(g => g.byClinician).map(g => g.key)
@@ -117,7 +117,7 @@ describe('the parent and child meeting', () => {
 })
 
 describe("the child's first session", () => {
-  const atSession3 = { ...base, nickname: 'Worry Bug', exposuresPlanned: 1 }
+  const atSession3 = { ...base, exposuresPlanned: 1 }
 
   it('ticks rung Fear Levels, the first exposure and high confidence from the data', () => {
     const g = guideFor({ ...atSession3, rungsRated: 3, highConfidence: true })
