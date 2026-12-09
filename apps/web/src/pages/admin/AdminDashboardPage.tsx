@@ -6,6 +6,7 @@ import { useAdminAuth, adminApiClient, createClinician } from '../../context/Adm
 import FloatLogo from '../../components/ui/FloatLogo'
 import AccessRequestsSection from './AccessRequestsSection'
 import CodesignSection from './CodesignSection'
+import DemoSection from './DemoSection'
 import { cardStyle, tdStyle, thStyle } from './tableStyles'
 
 type Stats = {
@@ -380,6 +381,8 @@ export default function AdminDashboardPage() {
             </div>
           ))}
         </div>
+
+        <DemoSection cardStyle={cardStyle} />
 
         {/* Recent signups */}
         <section style={{ ...cardStyle, marginBottom: '32px' }}>
