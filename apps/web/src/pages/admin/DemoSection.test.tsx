@@ -1,5 +1,5 @@
-// The Reset demo card. It deletes both demo families, so it must ask first; afterwards it shows
-// each parent's monitoring link. docs/plans/demo-reset.md
+// The Reset demo card. It deletes both demo families, so it must ask first. It always says which
+// practice is the demo practice. docs/plans/demo-reset.md
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,11 +13,6 @@ vi.mock('../../context/AdminAuthContext', () => ({
 
 import DemoSection from './DemoSection'
 
-const families = [
-  { child: 'Lily Carter', age: 10, parent: 'Rachel Carter', monitoring_link: 'https://app.test/monitor/aaa' },
-  { child: 'Ethan Brooks', age: 13, parent: 'Michelle Brooks', monitoring_link: 'https://app.test/monitor/bbb' },
-]
-
 beforeEach(() => {
   get.mockReset()
   post.mockReset()
@@ -25,12 +20,12 @@ beforeEach(() => {
 })
 
 describe('DemoSection', () => {
-  it('asks before resetting, then shows each parent’s monitoring link', async () => {
+  it('asks before resetting, then says it is done, and names the demo practice', async () => {
     get.mockResolvedValue({ data: { set_up: true, practice: 'Float Demo', practice_id: 'org1', last_reset_at: null } })
-    post.mockResolvedValue({ data: { last_reset_at: '2026-12-09T15:14:00Z', families } })
+    post.mockResolvedValue({ data: { last_reset_at: '2026-12-09T15:14:00Z' } })
     render(<DemoSection cardStyle={{}} />)
 
-    expect(await screen.findByText('The demo practice is Float Demo.')).toBeInTheDocument()
+    expect(await screen.findByText('Float Demo')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Reset demo' }))
     expect(screen.getByText('Delete both demo families and build them again?')).toBeInTheDocument()
     expect(post).not.toHaveBeenCalled()
@@ -38,9 +33,8 @@ describe('DemoSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm reset' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Both demo families were built again')
     expect(post).toHaveBeenCalledWith('/admin/demo/reset')
-    expect(screen.getByText('Lily Carter, 10')).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Open' }).map(a => a.getAttribute('href')))
-      .toEqual(families.map(f => f.monitoring_link))
+    expect(screen.getByText('Float Demo')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('cancel does not reset', async () => {
@@ -65,7 +59,7 @@ describe('DemoSection', () => {
     fireEvent.change(await screen.findByLabelText('Demo practice'), { target: { value: 'org1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Use this practice' }))
 
-    expect(await screen.findByText('The demo practice is Float Demo.')).toBeInTheDocument()
+    expect(await screen.findByText('Float Demo', { selector: 'strong' })).toBeInTheDocument()
     expect(put).toHaveBeenCalledWith('/admin/demo/practice', { organization_id: 'org1' })
     expect(screen.getByRole('button', { name: 'Reset demo' })).toBeInTheDocument()
   })

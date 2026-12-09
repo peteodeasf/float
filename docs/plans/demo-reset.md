@@ -17,7 +17,7 @@ One admin button rebuilds the two demo families before each demo, so every live 
   back from the day of the reset (`days_ago`), or as plan days 1–14.
 - `backend/app/demo/reset.py` — reads the file and writes it through the models, like
   `seed_local.py`.
-- `POST /admin/demo/reset` — admin only. Returns each family's parent monitoring link.
+- `POST /admin/demo/reset` — admin only. Returns only when it finished: the families' links are on their patient pages (Peter, 2026-12-09).
 - A Reset demo button in the admin dashboard, after Peter approves a mockup.
 
 ## Which practice

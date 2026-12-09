@@ -173,8 +173,9 @@ async def test_reset_twice_builds_the_same_two_families(api, db, practice):
     assert [await _count(db, m) for m in COUNTED] == counts
 
     body = second.json()
-    assert [(f["child"], f["age"]) for f in body["families"]] == [
-        (f["child"]["name"], f["child"]["age"]) for f in FAMILIES]
+    assert set(body) == {"last_reset_at"}  # the families' links are on their patient pages
+    assert [(c.name, c.age) for c in await _children(db, practice)] == [
+        (f["child"]["name"], f["child"]["age"]) for f in FAMILIES_BY_AGE]
     assert (await api.get("/admin/demo")).json()["last_reset_at"] == body["last_reset_at"]
 
 

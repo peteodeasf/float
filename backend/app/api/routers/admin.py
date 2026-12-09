@@ -103,7 +103,7 @@ async def reset_demo(
     """Delete the demo practice's families and build them again. Only ever the demo practice."""
     try:
         practice = await demo_reset.demo_practice(db)
-        families = await demo_reset.reset_demo(db, practice)
+        await demo_reset.reset_demo(db, practice)
     except (demo_reset.DemoNotSetUp, demo_reset.NotTheDemoPractice) as e:
         # Both are raised before anything is deleted or written.
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
@@ -115,7 +115,7 @@ async def reset_demo(
     reset_at = datetime.now(timezone.utc).isoformat()
     practice.settings = {**(practice.settings or {}), "demo_reset_at": reset_at}
     await db.commit()
-    return {"last_reset_at": reset_at, "families": [vars(f) for f in families]}
+    return {"last_reset_at": reset_at}
 
 
 @router.get("/stats")
