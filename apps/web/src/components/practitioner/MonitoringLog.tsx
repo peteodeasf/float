@@ -16,7 +16,7 @@ function fearColors(v: number): { bg: string; fg: string; border: string } {
   return { bg: 'var(--float-success-bg)', fg: 'var(--float-success)', border: 'var(--float-success-border)' }
 }
 
-function FearBadge({ value }: { value: number | null | undefined }) {
+export function FearBadge({ value }: { value: number | null | undefined }) {
   if (value == null) return <span style={{ color: 'var(--float-text-hint)' }}>—</span>
   const c = fearColors(Number(value))
   const size = 26

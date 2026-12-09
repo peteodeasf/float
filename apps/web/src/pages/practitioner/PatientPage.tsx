@@ -1442,7 +1442,7 @@ export default function PatientPage() {
 
   const progressContent = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <ProgressTab patientId={patientId!} childName={patient?.name?.split(' ')[0] || 'Child'} experiments={patientExperiments ?? []} />
+      <ProgressTab patientId={patientId!} experiments={patientExperiments ?? []} />
     </div>
   )
 

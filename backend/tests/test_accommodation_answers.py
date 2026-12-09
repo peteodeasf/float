@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.models.action_plan import AccommodationAnswer, ActionPlanItem
 from app.models.experiment import AccommodationBehavior
+from app.models.patient import PatientParentContact
 
 from tests.factories import answer_for, grant_patient_to, make_org, make_patient, make_plan, make_practitioner, put_on_action_plan
 from tests.test_role_boundary import _parent_of
@@ -80,6 +81,32 @@ async def test_each_parent_and_the_clinician_have_their_own(api, db):
     # The clinician taking theirs back leaves the parents'.
     r = await _clinician_put(api, f, None)
     assert {a["by"] for a in r.json()["items"][0]["answers"]} == {"parent"} and len(r.json()["items"][0]["answers"]) == 2
+
+
+async def test_the_clinician_sees_the_parents_name_from_this_patients_contacts(api, db):
+    """The Progress tab says "Rachel held the line", not the login email (Peter, 2026-12-09)."""
+    f = await _family(db)
+    second = await _parent_of(db, f["org"], f["child"])
+    # The first parent is a contact on this child (email in another case); the second is only a
+    # contact on another family's child, which must not name them here.
+    other = await make_patient(db, f["org"])
+    db.add_all([
+        PatientParentContact(patient_id=f["child"].id, name="Rachel Carter", email=f["parent"].email.upper(), position=0),
+        PatientParentContact(patient_id=other.id, name="Somebody Else", email=second.email, position=0),
+        # The same email typed twice on this child must not list the answer twice.
+        PatientParentContact(patient_id=f["child"].id, name="Rachel C.", email=f["parent"].email, position=1),
+    ])
+    await db.flush()
+    await _parent_put(api, f, "mostly")
+    api.sign_in_as(second)
+    await api.put(f"/parent/action-plan-items/{f['item'].id}/answer", json={"answer": "every_time"})
+    r = await _clinician_put(api, f, "not_yet")
+    got = [(a["by"], a["email"], a["name"]) for a in r.json()["items"][0]["answers"]]
+    assert sorted(got, key=str) == sorted([("parent", f["parent"].email, "Rachel Carter"), ("parent", second.email, None),
+                                           ("clinician", None, None)], key=str)
+    # A parent still gets only their own answer, with no names.
+    r = await _parent_put(api, f, "mostly")
+    assert "Rachel Carter" not in r.text and "answers" not in r.json()["items"][0]
 
 
 async def test_clinicians_share_one_answer(api, db):
