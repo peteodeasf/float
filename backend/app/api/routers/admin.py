@@ -19,6 +19,7 @@ from app.models.jit_content import Tag, JitTip, JitTipTag
 from app.models.tool import Tool, ToolImage
 from app.services import tool_service
 from app.services import practice_service
+from app.services import patient_deletion
 from app.services.email_service import (
     send_password_reset_email,
 )
@@ -160,161 +161,6 @@ async def list_users(
             ),
         })
     return output
-
-
-async def _delete_patient_cascade(patient_id: uuid.UUID, db: AsyncSession) -> None:
-    """Delete a patient profile, all linked data, and the underlying user account."""
-    from sqlalchemy import text as sql_text
-
-    pid = str(patient_id)
-
-    # 14. Get the user_id from patient_profiles
-    user_id_result = await db.execute(
-        sql_text("SELECT user_id FROM patient_profiles WHERE id = :pid"),
-        {"pid": pid},
-    )
-    row = user_id_result.first()
-    if not row:
-        return
-    user_id = str(row[0])
-
-    # 1. Experiments
-    await db.execute(
-        sql_text("DELETE FROM experiments WHERE patient_id = :pid"),
-        {"pid": pid},
-    )
-
-    # 2. Ladder review flags
-    await db.execute(
-        sql_text(
-            "DELETE FROM ladder_review_flags WHERE ladder_id IN ("
-            "  SELECT id FROM exposure_ladders WHERE trigger_situation_id IN ("
-            "    SELECT id FROM trigger_situations WHERE treatment_plan_id IN ("
-            "      SELECT id FROM treatment_plans WHERE patient_id = :pid"
-            "    )"
-            "  )"
-            ")"
-        ),
-        {"pid": pid},
-    )
-
-    # 3. Ladder rungs
-    await db.execute(
-        sql_text(
-            "DELETE FROM ladder_rungs WHERE ladder_id IN ("
-            "  SELECT id FROM exposure_ladders WHERE trigger_situation_id IN ("
-            "    SELECT id FROM trigger_situations WHERE treatment_plan_id IN ("
-            "      SELECT id FROM treatment_plans WHERE patient_id = :pid"
-            "    )"
-            "  )"
-            ")"
-        ),
-        {"pid": pid},
-    )
-
-    # 4. Exposure ladders
-    await db.execute(
-        sql_text(
-            "DELETE FROM exposure_ladders WHERE trigger_situation_id IN ("
-            "  SELECT id FROM trigger_situations WHERE treatment_plan_id IN ("
-            "    SELECT id FROM treatment_plans WHERE patient_id = :pid"
-            "  )"
-            ")"
-        ),
-        {"pid": pid},
-    )
-
-    # 5. Downward arrows
-    await db.execute(
-        sql_text(
-            "DELETE FROM downward_arrows WHERE trigger_situation_id IN ("
-            "  SELECT id FROM trigger_situations WHERE treatment_plan_id IN ("
-            "    SELECT id FROM treatment_plans WHERE patient_id = :pid"
-            "  )"
-            ")"
-        ),
-        {"pid": pid},
-    )
-
-    # 6. Avoidance behaviors
-    await db.execute(
-        sql_text(
-            "DELETE FROM avoidance_behaviors WHERE trigger_situation_id IN ("
-            "  SELECT id FROM trigger_situations WHERE treatment_plan_id IN ("
-            "    SELECT id FROM treatment_plans WHERE patient_id = :pid"
-            "  )"
-            ")"
-        ),
-        {"pid": pid},
-    )
-
-    # 7. Trigger situations
-    await db.execute(
-        sql_text(
-            "DELETE FROM trigger_situations WHERE treatment_plan_id IN ("
-            "  SELECT id FROM treatment_plans WHERE patient_id = :pid"
-            ")"
-        ),
-        {"pid": pid},
-    )
-
-    # 8. Treatment plans
-    await db.execute(
-        sql_text("DELETE FROM treatment_plans WHERE patient_id = :pid"),
-        {"pid": pid},
-    )
-
-    # 9. Action plans
-    await db.execute(
-        sql_text("DELETE FROM action_plans WHERE patient_id = :pid"),
-        {"pid": pid},
-    )
-
-    # 10. Session notes
-    await db.execute(
-        sql_text("DELETE FROM session_notes WHERE patient_id = :pid"),
-        {"pid": pid},
-    )
-
-    # 11. Messages
-    await db.execute(
-        sql_text("DELETE FROM messages WHERE patient_id = :pid"),
-        {"pid": pid},
-    )
-
-    # 12. Monitoring entries
-    await db.execute(
-        sql_text(
-            "DELETE FROM monitoring_entries WHERE monitoring_form_id IN ("
-            "  SELECT id FROM monitoring_forms WHERE patient_id = :pid"
-            ")"
-        ),
-        {"pid": pid},
-    )
-
-    # 13. Monitoring forms
-    await db.execute(
-        sql_text("DELETE FROM monitoring_forms WHERE patient_id = :pid"),
-        {"pid": pid},
-    )
-
-    # 15. Patient profile
-    await db.execute(
-        sql_text("DELETE FROM patient_profiles WHERE id = :pid"),
-        {"pid": pid},
-    )
-
-    # 16. User roles
-    await db.execute(
-        sql_text("DELETE FROM user_roles WHERE user_id = :uid"),
-        {"uid": user_id},
-    )
-
-    # 17. User
-    await db.execute(
-        sql_text("DELETE FROM users WHERE id = :uid"),
-        {"uid": user_id},
-    )
 
 
 async def _clinician_patient_count(profile_id: str, db: AsyncSession) -> int:
@@ -475,7 +321,7 @@ async def delete_user(
         )
         pp_row = pp_result.first()
         if pp_row:
-            await _delete_patient_cascade(pp_row[0], db)
+            await patient_deletion.delete_patient_and_account(db, pp_row[0])
         else:
             await db.execute(
                 sql_text("DELETE FROM user_roles WHERE user_id = :uid"),
@@ -837,18 +683,8 @@ async def delete_patient(
     admin: User = Depends(get_admin_context),
     db: AsyncSession = Depends(get_db),
 ):
-    from sqlalchemy import text as sql_text
-
-    pid = str(patient_id)
-
-    exists_result = await db.execute(
-        sql_text("SELECT id FROM patient_profiles WHERE id = :pid"),
-        {"pid": pid},
-    )
-    if not exists_result.first():
+    if not await patient_deletion.delete_patient_and_account(db, patient_id):
         raise HTTPException(status_code=404, detail="Patient not found")
-
-    await _delete_patient_cascade(patient_id, db)
     await db.commit()
     return {"success": True}
 

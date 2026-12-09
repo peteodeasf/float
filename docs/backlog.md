@@ -169,9 +169,12 @@ is fine while every patient is fake and stops being fine the day one is not.
 
 A patient leaves. A clinician leaves. A clinic closes. What gets kept, what gets deleted, when.
 
-An admin can already delete a patient (`DELETE /admin/patients/{patient_id}`). Check what that
-actually leaves behind — nothing in this database deletes automatically, which has bitten us before
-([why](solutions/delete-fails-silently-no-fk-cascade.md)).
+An admin can already delete a patient (`DELETE /admin/patients/{patient_id}`). Since 2026-12-09
+that removes everything of the child's, including the record of who opened their file
+(`patient_access_log`), because its foreign key would otherwise block the delete
+([why](solutions/patient-delete-follows-the-foreign-keys.md)). Whether that record should outlive
+the child is part of this decision. The test that pins it is `WHAT_HAPPENS` in
+`backend/tests/test_admin_delete_patient.py`.
 
 **6. We commit patients' words into the code repository.** `S` — **DONE 2026-08-29.**
 The two harvested files are gitignored and untracked, and both harvesters carry a warning saying a
@@ -336,6 +339,22 @@ What it said before:
   both named.
 - **Gate:** the feedback goes to GitHub, outside the app. Only tab names, never anything the
   clinician typed into the page or a patient's name. **Depends on:** nothing.
+
+## Deleting a parent account from the admin app fails `S`
+- **Today:** `delete_user` in `backend/app/api/routers/admin.py` deletes a parent (or any role other
+  than patient and clinician) with only `DELETE FROM user_roles` and `DELETE FROM users`. A parent
+  linked to a child has rows in `parent_patient_links`, `messages`, `accommodation_moments` and
+  others that point at their account with no ON DELETE, so the delete fails on a foreign key and
+  returns 500. Found 2026-12-09 while fixing the patient delete.
+- **What changes:** decide what a parent's rows on the child's plan become when the parent is
+  deleted (kept and unlinked, most likely: they are part of the child's record). Then delete the
+  links and the account. Do not reuse `patient_deletion.delete_patient_and_account` as it is: it
+  deletes every row that points at the account, which for a parent includes the child's
+  accommodations.
+- **How to tell it worked:** a test that deletes a parent linked to a child who has accommodations
+  and moments, and checks the child's plan is untouched.
+- **Gate:** `/security-review` (deletes account data from an admin action). Peter decides what is
+  kept.
 
 ## Progress tab: the graph's top label is cut off `S`
 - **Today:** on the clinician's Progress tab, the "Progress over time" graph's top label reads
