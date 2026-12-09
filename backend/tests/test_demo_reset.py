@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import func, select
 
-from app.core.config import settings
 from app.demo import reset as demo
 from app.models.action_plan import AccommodationAnswer, ActionPlan, ActionPlanItem
 from app.models.downward_arrow import DownwardArrow
@@ -32,13 +31,18 @@ COUNTED = (User, PatientProfile, MonitoringEntry, AvoidanceBehavior, DownwardArr
 
 
 @pytest.fixture
-async def practice(db, monkeypatch):
-    """A demo practice with its clinician, named by the setting as on Railway."""
+async def practice(db):
+    """A demo practice with its clinician, chosen as the demo practice as on the admin dashboard."""
     org = await make_org(db)
     clinician = await make_practitioner(db, org, name="Demo Clinician")
-    monkeypatch.setattr(settings, "DEMO_PRACTICE_ID", str(org.id))
+    await demo.choose_demo_practice(db, org)
+    await db.flush()
     org.clinician = clinician
     return org
+
+
+def _unchoose(org):
+    org.settings = {k: v for k, v in (org.settings or {}).items() if k != demo.DEMO_KEY}
 
 
 async def _children(db, org) -> list[PatientProfile]:
@@ -64,9 +68,10 @@ async def test_refuses_a_practice_that_is_not_the_demo(db, practice):
     assert await db.get(PatientProfile, their_child.id) is not None
 
 
-# Why: with no demo practice set, there is nothing it may touch.
-async def test_refuses_when_no_demo_practice_is_set(db, practice, monkeypatch):
-    monkeypatch.setattr(settings, "DEMO_PRACTICE_ID", "")
+# Why: with no demo practice chosen, there is nothing it may touch.
+async def test_refuses_when_no_demo_practice_is_chosen(db, practice):
+    _unchoose(practice)
+    await db.flush()
     with pytest.raises(demo.NotTheDemoPractice):
         await demo.reset_demo(db, practice)
     with pytest.raises(demo.DemoNotSetUp):
@@ -95,10 +100,31 @@ async def test_refuses_when_a_demo_login_belongs_to_another_practice(db, practic
     assert await db.get(PatientProfile, kept.id) is not None
 
 
-# Why: the setting may be pasted in capitals; it names the same practice.
-async def test_the_setting_is_read_as_an_id_not_text(db, practice, monkeypatch):
-    monkeypatch.setattr(settings, "DEMO_PRACTICE_ID", str(practice.id).upper())
-    assert len(await demo.reset_demo(db, practice, today=TODAY)) == len(FAMILIES)
+# Why: choosing a practice marks it, and only it. A practice holding a real patient cannot be
+# chosen, so a slip in the list cannot point the reset at real families.
+async def test_choosing_the_demo_practice(api, db, practice):
+    api.sign_in_as(await make_float_admin(db))
+    other = await make_org(db)
+    other.name = "Other Demo"
+    res = await api.put("/admin/demo/practice", json={"organization_id": str(other.id)})
+    assert res.status_code == 200, res.text
+    assert res.json()["practice"] == "Other Demo"
+    await db.refresh(practice)
+    assert not demo.is_demo_practice(practice)
+    assert (await demo.demo_practice(db)).id == other.id
+
+    real = await make_org(db)
+    await make_patient(db, real, name="Real Child")
+    res = await api.put("/admin/demo/practice", json={"organization_id": str(real.id)})
+    assert res.status_code == 409 and "Real Child" in res.json()["detail"]
+    assert (await demo.demo_practice(db)).id == other.id
+
+
+# Why: only a Float admin may choose it.
+async def test_only_an_admin_can_choose_the_demo_practice(api, db, practice):
+    api.sign_in_as(practice.clinician.user)
+    other = await make_org(db)
+    assert (await api.put("/admin/demo/practice", json={"organization_id": str(other.id)})).status_code == 403
 
 
 # Why: the reset deletes the demo parents' logins. A login that is also a clinician's would reach
@@ -118,8 +144,9 @@ async def test_only_an_admin_can_reset(api, db, practice):
     assert await _children(db, practice) == []
 
 
-async def test_the_button_says_when_no_demo_is_set_up(api, db, practice, monkeypatch):
-    monkeypatch.setattr(settings, "DEMO_PRACTICE_ID", "")
+async def test_the_button_says_when_no_demo_is_set_up(api, db, practice):
+    _unchoose(practice)
+    await db.flush()
     api.sign_in_as(await make_float_admin(db))
     assert (await api.get("/admin/demo")).json()["set_up"] is False
     assert (await api.post("/admin/demo/reset")).status_code == 409
