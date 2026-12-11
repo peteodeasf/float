@@ -34,17 +34,17 @@ function openTab(tab: string, preliminaryReport?: object) {
 // Peter, issue #54: the Case Summary was in two places, under Monitoring and under Plan. It is one
 // tab now, beside Monitoring, Sessions, Plan, Progress and Chat. These keep a second copy from
 // coming back.
-describe('Case Summary', () => {
+describe('Building Blocks (was Case Summary)', () => {
   it('opens as its own tab', async () => {
     openTab('summary')
-    expect(await screen.findByRole('heading', { name: 'Case Summary' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Building Blocks' })).toBeTruthy()
   })
 
   it('sits after Sessions and before Plan (Peter, 2026-12-09)', async () => {
     openTab('monitoring')
     await screen.findAllByText('Sam Rivera')
     const tabs = Array.from(document.querySelectorAll('button.float-tab')).map(b => b.textContent)
-    expect(tabs).toEqual(['Monitoring', 'Sessions', 'Case Summary', 'Plan', 'Progress', 'Chat'])
+    expect(tabs).toEqual(['Monitoring', 'Sessions', 'Building Blocks', 'Plan', 'Progress', 'Chat'])
   })
 
   it.each(['monitoring', 'sessions', 'plan', 'progress', 'chat'])(
@@ -52,8 +52,8 @@ describe('Case Summary', () => {
     async tab => {
       openTab(tab)
       await screen.findAllByText('Sam Rivera')
-      expect(screen.getAllByRole('button', { name: 'Case Summary' })).toHaveLength(1)
-      expect(screen.queryByRole('heading', { name: 'Case Summary' })).toBeNull()
+      expect(screen.getAllByRole('button', { name: 'Building Blocks' })).toHaveLength(1)
+      expect(screen.queryByRole('heading', { name: 'Building Blocks' })).toBeNull()
     },
   )
 

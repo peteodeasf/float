@@ -232,7 +232,7 @@ async def analyze_session_note(
             # The patient had no case summary, and another analysis created one at the same moment.
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="The case summary changed while this session was being analyzed. Please try again.",
+                detail="Building Blocks changed while this session was being analyzed. Please try again.",
             ) from e
 
 

@@ -67,7 +67,7 @@ Safari on an iPhone or Chrome on Android.
 **Things to know**
 - Agreement to record is asked once per patient. Later recordings do not ask again.
 - Float deletes the audio once the transcript is saved. The transcript is kept with the note.
-- An approved note is added to the Case Summary. A draft is not, until you approve it.
+- An approved note is added to Building Blocks. A draft is not, until you approve it.
 
 ---
 

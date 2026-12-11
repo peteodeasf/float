@@ -42,6 +42,11 @@ Distress itself is **not** a behavior type — it's the fear rating, not a categ
   the user rather than buried in a library.
 - **Plan** — the treatment plan built from confirmed situations/behaviors; what the family
   actually works through.
+- **Building Blocks** — the clinician patient-page tab that pulls together situations, safety and
+  avoidance behaviors, and parent accommodations from the monitoring log and approved session
+  notes. It updates on its own; clinicians build the plan from it. Clinician app only. Peter,
+  2026-12-11: renamed from **Case Summary**. The code still says `case_summary` / `summary`
+  (tab id, API route `/case-summary/status`, `case_summary_service`) — label change only.
 
 _(add: child home/exposure screens, clinician case-file & sessions IA, parent log-a-moment, etc.)_
 
