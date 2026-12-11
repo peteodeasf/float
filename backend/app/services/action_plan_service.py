@@ -141,6 +141,7 @@ def _item_out(i: ActionPlanItem, rungs, accs, tools, examples, recordings, *, au
         # The page it comes from, when the line is one of its examples ("Mottos").
         "tool_name": tool.name if tool and label != tool.name else None,
         "tool_summary": tool.summary if tool else None,
+        "tool_icon": tool.icon if tool else None,
         "example_how_used": example.how_used if example and not i.text else None,
         # Done: ticked, or for an exposure, recorded at least once during the plan.
         "done": bool(recs) if i.kind == "exposure" else i.done_at is not None,
@@ -425,7 +426,9 @@ async def _apply_items(db: AsyncSession, plan: ActionPlan, items: list[dict], *,
         row.accommodation_behavior_id = data.get("accommodation_behavior_id") if kind == "accommodation" else None
         row.tool_id = data.get("tool_id") if kind == "tool" else None
         row.tool_example_id = data.get("tool_example_id") if kind == "tool" and not _clean(data.get("text")) else None
-        row.parent_only = await _tool_is_parent_only(db, data) if kind == "tool" else False
+        # A kept line keeps its side unless its page is now for one side only.
+        row.parent_only = await _tool_is_parent_only(
+            db, {**data, "parent_only": row.parent_only} if same_link else data) if kind == "tool" else False
         row.text = _clean(data.get("text")) if kind in ("exposure", "tool", "parent_instruction", "reward") else None
         row.reward_for = _clean(data.get("reward_for")) if kind == "reward" else None
         row.note = _clean(data.get("note"))
@@ -436,11 +439,16 @@ async def _apply_items(db: AsyncSession, plan: ActionPlan, items: list[dict], *,
 
 
 async def _tool_is_parent_only(db: AsyncSession, data: dict) -> bool:
+    """The side the line was added on. A page for the parent is always the parent's, and one for
+    the child always the child's, so a parent's page never reaches the child whatever is sent."""
+    side = bool(data.get("parent_only"))
     tid = data.get("tool_id")
     if not tid:
-        return bool(data.get("parent_only"))  # written in under the parent's section
+        return side
     tool = await db.get(Tool, tid)
-    return tool is not None and tool.audience == "parent"
+    if tool is None or tool.audience == "both":
+        return side
+    return tool.audience == "parent"
 
 
 def _dates(starts_on: date | None, ends_on: date | None) -> tuple[date, date]:

@@ -314,6 +314,13 @@ families:
       - {day: 7, expected: 7, felt: 5, before: 70, after: 50, learned: "I was asleep before the third check."}
     # Parent work: accommodations from the list above. `answer` is the parent's: every_time, mostly
     # or not_yet. One answer for the whole plan.
+    # Tools and strategies: Library pages by name. `text` is the wording on this plan; `for: parent`
+    # puts it in Parent work, where Lily does not see it.
+    tools:
+    - {page: Nickname, text: The Worry Monster}
+    - {page: Distress thermometer}
+    - {page: Team tag, for: parent}
+    - {page: Polite ignoring, for: parent}
     parent_work:
     - {accommodation: "Answering every \"when are you coming home?\" text", note: "Answer the first text, then not the rest.", answer: mostly}
     - {accommodation: Lying with her until she falls asleep, answer: every_time}

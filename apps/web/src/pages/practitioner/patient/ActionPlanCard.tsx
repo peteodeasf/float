@@ -24,6 +24,7 @@ import { localDay, pendingOn, setUpOn } from '../../../lib/planProgress'
 import { card, cardHeader, pill, range } from './actionPlanCardStyle'
 import { DTBadge } from './shared'
 import { participantColors } from '../../../components/ui/participantColors'
+import { ToolIcon, toneOf } from '../../../components/ui/ToolIcon'
 
 // The editor's sections: a pale band with the Case Summary's teal heading, then named groups.
 // Mockup agreed with Peter 2026-11-27: https://claude.ai/artifact/3bRyryh7o8z9KDdaQ7TmqY.
@@ -83,14 +84,19 @@ const grayLine: CSSProperties = { fontSize: 12.5, color: 'var(--float-text-secon
 const nothingYet = <p style={{ margin: 0, padding: '10px 0', fontSize: 13, color: 'var(--float-text-hint)' }}>Nothing added yet.</p>
 
 /** One line as it reads on the plan: its words, what sits beside them, and the gray lines below. */
-function ViewRow({ title, side, below }: { title: ReactNode; side?: ReactNode; below?: ReactNode[] }) {
+function ViewRow({ title, side, below, icon }: { title: ReactNode; side?: ReactNode; below?: ReactNode[]; icon?: ReactNode }) {
+  const lines = <>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <span style={rowTitle}>{title}</span>
+      {side}
+    </div>
+    {below?.filter(Boolean).map((b, n) => <span key={n} style={grayLine}>{b}</span>)}
+  </>
+  if (!icon) return <div style={row}>{lines}</div>
   return (
-    <div style={row}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={rowTitle}>{title}</span>
-        {side}
-      </div>
-      {below?.filter(Boolean).map((b, n) => <span key={n} style={grayLine}>{b}</span>)}
+    <div style={{ ...row, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {icon}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>{lines}</div>
     </div>
   )
 }
@@ -109,7 +115,8 @@ function PlanBody({ childName, plan, pages, experiments, print }: {
     const page = pageOf(i.tool_id, pages)
     const from = page ? <LibraryLink page={page}>{page.name}</LibraryLink> : i.tool_name
     const summary = i.example_how_used || (!i.tool_name ? i.tool_summary : null)
-    return <ViewRow key={i.id} title={words(i)} below={[(from || summary) && <>{from}{from && summary && ' · '}{summary}</>, note(i)]} />
+    return <ViewRow key={i.id} title={words(i)} icon={<ToolIcon icon={i.tool_icon} tone={toneOf(i)} />}
+      below={[(from || summary) && <>{from}{from && summary && ' · '}{summary}</>, note(i)]} />
   }
   const exposures = of(i => i.kind === 'exposure')
   const notSetUp = plan.state === 'draft' && exposures.some(i => i.avoidance_behavior_id && !setUpOn(i.avoidance_behavior_id, experiments))
@@ -260,7 +267,7 @@ export function PlanView({ patientId, childName, plan, onEdit, onNew, newDisable
 // ── The edit view: Save sends the whole plan ─────────────────────────────────
 
 /** A line being edited. `label` and the display fields are for showing it; the rest is what is saved. */
-type Draft = ItemIn & { key: string; label: string; tool_name?: string | null; summary?: string | null; fear_level?: number | null }
+type Draft = ItemIn & { key: string; label: string; tool_name?: string | null; summary?: string | null; fear_level?: number | null; icon?: string | null }
 
 let nextKey = 0
 const newKey = () => `new-${nextKey++}`
@@ -272,6 +279,7 @@ function draftsFrom(plan: ActionPlan | null): Draft[] {
     tool_id: i.tool_id, tool_example_id: i.tool_example_id, text: i.text ?? null, reward_for: i.reward_for,
     note: i.note, share_with_child: i.share_with_child, parent_only: i.parent_only,
     tool_name: i.tool_name, summary: i.example_how_used || (!i.tool_name ? i.tool_summary : null), fear_level: i.fear_level,
+    icon: i.tool_icon,
   }))
 }
 
@@ -305,20 +313,22 @@ function AddExposure({ patientId, onAdd, onClose, usedRungIds }: {
   )
 }
 
-/** One "+ Add" button that opens a list, the way Add an exposure does: each Library page, then
- *  "Write your own" at the bottom. A page with examples opens them, with its own "Write your own".
- *  (Peter, 2026-12-03; mockup https://claude.ai/artifact/PDG74t1uvKiZfuxyPapMx6) */
+/** One "+ Add" button that opens the Library's pages as a grid of tiles, each its icon and name,
+ *  then "Write your own" at the bottom. A page with examples opens them, with its own "Write your own".
+ *  (Peter, 2026-12-03; tiles 2026-12-11, mockup https://claude.ai/artifact/GyTMmWeH5D73FZFTLW19px) */
 function ToolAdder({ pages, onAdd, parentOnly }: { pages: ToolPage[]; parentOnly: boolean; onAdd: (d: Draft) => void }) {
   const [open, setOpen] = useState(false)
   const [page, setPage] = useState<ToolPage | null>(null)
   const [own, setOwn] = useState('')
   const title = parentOnly ? 'Add a strategy' : 'Add a tool or strategy'
+  const tone = parentOnly ? 'parent' : 'child'
   const close = () => { setOpen(false); setPage(null); setOwn('') }
+  // The side it was added on, not the page's audience: a page for both can go on either side.
   const fromPage = (p: ToolPage, label: string, extra: Partial<Draft>) =>
-    onAdd({ key: newKey(), kind: 'tool', tool_id: p.id, label, tool_name: label !== p.name ? p.name : null, parent_only: p.audience === 'parent', ...extra })
+    onAdd({ key: newKey(), kind: 'tool', tool_id: p.id, label, tool_name: label !== p.name ? p.name : null, parent_only: parentOnly, icon: p.icon, ...extra })
   if (!open) return <div><button onClick={() => setOpen(true)} style={btn('secondary', 'sm')}>+ {title}</button></div>
 
-  const choice = (key: string, name: string, sub: string | null | undefined, pick: () => void) => (
+  const example = (key: string, name: string, sub: string | null | undefined, pick: () => void) => (
     <div key={key} style={{ border: '1px solid var(--float-border)', borderRadius: 10, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--float-text)' }}>{name}</div>
@@ -335,7 +345,7 @@ function ToolAdder({ pages, onAdd, parentOnly }: { pages: ToolPage[]; parentOnly
     close()
   }
   return (
-    <div style={{ border: '1px solid var(--float-primary)', borderRadius: 'var(--float-radius-card)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ border: '1px solid var(--float-primary)', borderRadius: 'var(--float-radius-card)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--float-primary)' }}>{page ? page.name : title}</span>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
@@ -344,12 +354,23 @@ function ToolAdder({ pages, onAdd, parentOnly }: { pages: ToolPage[]; parentOnly
         </div>
       </div>
       {page
-        ? page.examples.map(ex => choice(ex.id, ex.name, ex.how_used, () => { fromPage(page, ex.name, { tool_example_id: ex.id, summary: ex.how_used }); close() }))
-        : pages.map(p => choice(p.id, p.name, p.summary, () => {
-            if (p.examples.length) { setPage(p); setOwn('') } else { fromPage(p, p.name, { summary: p.summary }); close() }
-          }))}
+        ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {page.examples.map(ex => example(ex.id, ex.name, ex.how_used, () => { fromPage(page, ex.name, { tool_example_id: ex.id, summary: ex.how_used }); close() }))}
+          </div>
+        : pages.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {pages.map(p => (
+              <button key={p.id} aria-label={`Add ${p.name}`} title={p.summary ?? undefined}
+                onClick={() => { if (p.examples.length) { setPage(p); setOwn('') } else { fromPage(p, p.name, { summary: p.summary }); close() } }}
+                style={{ width: 124, height: 96, border: '1px solid var(--float-border)', borderRadius: 10, background: 'var(--float-surface)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 8, fontFamily: 'inherit' }}>
+                <ToolIcon icon={p.icon} tone={tone} size={40} glyph={22} radius={10} />
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--float-text)', textAlign: 'center', lineHeight: 1.2 }}>{p.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
       <div style={{ display: 'flex', gap: 8 }}>
-        <input aria-label={page ? `Your own from ${page.name}` : 'Write your own tool or strategy'} value={own} placeholder="Write your own"
+        <input aria-label={page ? `Your own from ${page.name}` : parentOnly ? 'Write your own strategy' : 'Write your own tool or strategy'} value={own} placeholder="Write your own"
           onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addOwn() }} style={{ ...field, flex: 1, fontSize: 13 }} />
         <button disabled={!own.trim()} onClick={addOwn} style={btn('secondary', 'sm')}>Add</button>
       </div>
@@ -427,8 +448,10 @@ function RemoveLine({ label, onRemove }: { label: string; onRemove: () => void }
 
 /** One line on the plan: what it is, what sits beside it, and its note. The note is a "+ Note" link
  *  until there is one; then it is one gray line, clicked to change. */
-function LineRow({ title, aside, below, note, onNote, remove, forParent }: {
+function LineRow({ title, aside, below, note, onNote, remove, forParent, icon }: {
   title: ReactNode; aside?: ReactNode; below?: ReactNode; note?: string | null; onNote?: (v: string) => void; remove: ReactNode
+  /** A tool's icon, before its wording. */
+  icon?: ReactNode
   /** A line in Parent work: its note is for the parent (Peter, 2026-12-04). */
   forParent?: boolean
 }) {
@@ -437,13 +460,14 @@ function LineRow({ title, aside, below, note, onNote, remove, forParent }: {
   return (
     <div style={row}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>{title}</div>
+        {icon}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>{title}{icon && below}</div>
         {aside}
         {onNote && !hasNote && !noting && <button onClick={() => setNoting(true)} style={linkBtn}>+ Note</button>}
         {/* Set apart from + Note, so a click meant for one does not land on the other (Peter, 2026-12-04). */}
         <span style={{ marginLeft: 24, display: 'flex' }}>{remove}</span>
       </div>
-      {below}
+      {!icon && below}
       {onNote && (noting
         ? <input aria-label={`Note for the ${forParent ? 'parent' : 'patient'}`} autoFocus value={note ?? ''} placeholder={`Add a note for the ${forParent ? 'parent' : 'patient'}`} style={{ ...field, marginRight: 40 }}
             onChange={e => onNote(e.target.value)} onBlur={() => setNoting(false)} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setNoting(false) }} />
@@ -494,8 +518,9 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
   const remove = (k: string) => setItems(prev => prev.filter(i => i.key !== k))
   const of = (match: (i: Draft) => boolean) => items.filter(match)
   const usedRungs = new Set(items.filter(i => i.kind === 'exposure').map(i => i.avoidance_behavior_id).filter((x): x is string => !!x))
-  const usedTools = new Set(items.map(i => i.tool_id))
-  const canAdd = (t: ToolPage) => t.examples.length > 0 || !usedTools.has(t.id)
+  // Counted per side: a page for both, used on the child's side, can still go on the parent's.
+  const canAdd = (t: ToolPage, parentSide: boolean) =>
+    t.examples.length > 0 || !items.some(i => i.kind === 'tool' && i.tool_id === t.id && !!i.parent_only === parentSide)
   const accChoices = accommodations.filter(a => !items.some(i => i.accommodation_behavior_id === a.id))
   const badDates = endsOn < startsOn
   const emptyText = items.some(isBlank)
@@ -520,6 +545,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
     const from = page ? <LibraryLink page={page}>{page.name}</LibraryLink> : d.tool_name
     return (
       <LineRow key={d.key} title={wording(d)} note={d.note} onNote={onNote(d)} remove={removeX(d)} forParent={!!d.parent_only}
+        icon={<ToolIcon icon={d.icon} tone={toneOf(d)} />}
         below={(from || d.summary) && (
           <span style={{ fontSize: 12.5, color: 'var(--float-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {from}{from && d.summary && ' · '}{d.summary}
@@ -584,7 +610,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
         </Group>
         <Group label="Tools and strategies">
           <Lines>{of(i => i.kind === 'tool' && !i.parent_only).map(toolRow)}</Lines>
-          <ToolAdder pages={tools.filter(t => t.audience !== 'parent' && canAdd(t))} parentOnly={false} onAdd={add} />
+          <ToolAdder pages={tools.filter(t => t.audience !== 'parent' && canAdd(t, false))} parentOnly={false} onAdd={add} />
         </Group>
       </Section>
 
@@ -608,7 +634,7 @@ export function PlanEditor({ patientId, childName, plan, saving, error, onSave, 
         </Group>
         <Group label="Tools and strategies">
           <Lines>{of(i => i.kind === 'tool' && !!i.parent_only).map(toolRow)}</Lines>
-          <ToolAdder pages={tools.filter(t => t.audience === 'parent' && canAdd(t))} parentOnly onAdd={add} />
+          <ToolAdder pages={tools.filter(t => t.audience !== 'child' && canAdd(t, true))} parentOnly onAdd={add} />
         </Group>
         <Group label={`How to support ${childName}`}>
           <Lines>

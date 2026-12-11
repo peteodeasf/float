@@ -14,6 +14,9 @@ from app.core.database import Base
 
 KINDS = ("tool", "strategy")
 AUDIENCES = ("child", "parent", "both")
+# The icon drawn beside a page, picked in the admin app. The drawings are in
+# apps/web/src/components/ui/ToolIcon.tsx. docs/plans/action-plan-tool-icons.md
+ICONS = ("mottos", "nickname", "thermometer", "take5", "team", "ignoring", "rewards")
 
 
 class Tool(Base):
@@ -32,6 +35,8 @@ class Tool(Base):
     kind: Mapped[str] = mapped_column(String, nullable=False, server_default="tool", default="tool")
     audience: Mapped[str] = mapped_column(String, nullable=False, server_default="both", default="both")
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # One of ICONS, or none (drawn as a pencil).
+    icon: Mapped[str | None] = mapped_column(String, nullable=True)
     # The page: [{"type": "text", "text"}, {"type": "image", "image_id"}, {"type": "video", "video_id"}]
     blocks: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=sql("'[]'::jsonb"), default=list)
     display_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=sql("0"), default=0)

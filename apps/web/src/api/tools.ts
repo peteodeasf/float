@@ -21,6 +21,8 @@ export interface ToolPage {
   kind: ToolKind
   audience: ToolAudience
   summary: string | null
+  /** A key of TOOL_ICONS (components/ui/ToolIcon.tsx), or none. */
+  icon: string | null
   blocks: ToolBlock[]
   examples: ToolExample[]
   // Admin only.

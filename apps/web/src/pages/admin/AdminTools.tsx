@@ -2,7 +2,9 @@ import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { adminApiClient } from '../../context/AdminAuthContext'
 import { Button, Badge } from '../../components/ui/primitives'
+import { chip } from '../../components/ui/buttons'
 import ToolImage from '../../components/tools/ToolImage'
+import { ToolIcon, TOOL_ICONS, TOOL_ICON_LABEL, type ToolIconKey } from '../../components/ui/ToolIcon'
 import { AUDIENCE_LABEL, KIND_LABEL, type ToolAudience, type ToolBlock, type ToolKind, type ToolPage } from '../../api/tools'
 
 /**
@@ -17,10 +19,10 @@ interface ExampleDraft { id?: string; key: string; name: string; how_used: strin
 let nextKey = 0
 const newKey = () => `ex-${nextKey++}`
 interface Draft {
-  name: string; kind: ToolKind; audience: ToolAudience; summary: string
+  name: string; kind: ToolKind; audience: ToolAudience; summary: string; icon: string | null
   blocks: ToolBlock[]; examples: ExampleDraft[]; display_order: number; is_published: boolean
 }
-const empty: Draft = { name: '', kind: 'tool', audience: 'both', summary: '', blocks: [], examples: [], display_order: 0, is_published: false }
+const empty: Draft = { name: '', kind: 'tool', audience: 'both', summary: '', icon: null, blocks: [], examples: [], display_order: 0, is_published: false }
 
 const card: React.CSSProperties = { background: 'var(--float-surface)', borderRadius: 'var(--float-radius-lg)', boxShadow: 'var(--float-shadow-sm)', padding: '24px', marginBottom: '24px' }
 const input: React.CSSProperties = { padding: '8px 10px', fontSize: '13px', border: '1px solid var(--float-border-strong)', borderRadius: 'var(--float-radius-control)', color: 'var(--float-text-strong)', background: 'var(--float-surface)', width: '100%', boxSizing: 'border-box', fontFamily: 'inherit' }
@@ -79,7 +81,7 @@ export default function AdminTools() {
     setError(null)
     if (!t) { setDraft({ ...empty, display_order: tools.length + 1 }); setEditing('new'); return }
     setDraft({
-      name: t.name, kind: t.kind, audience: t.audience, summary: t.summary ?? '', blocks: t.blocks,
+      name: t.name, kind: t.kind, audience: t.audience, summary: t.summary ?? '', icon: t.icon, blocks: t.blocks,
       examples: t.examples.map(e => ({ id: e.id, key: e.id, name: e.name, how_used: e.how_used ?? '' })),
       display_order: t.display_order ?? 0, is_published: !!t.is_published,
     })
@@ -132,6 +134,21 @@ export default function AdminTools() {
       <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
         <div><span style={label}>Kind</span><Chips value={draft.kind} options={['tool', 'strategy']} labels={KIND_LABEL} onChange={kind => set({ kind })} /></div>
         <div><span style={label}>For</span><Chips value={draft.audience} options={['child', 'parent', 'both']} labels={AUDIENCE_LABEL} onChange={audience => set({ audience })} /></div>
+      </div>
+      {/* The icon beside the page on action plans. docs/plans/action-plan-tool-icons.md */}
+      <div>
+        <span style={label}>Icon</span>
+        <div role="radiogroup" aria-label="Icon" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {(Object.keys(TOOL_ICONS) as ToolIconKey[]).map(k => (
+            <button key={k} role="radio" aria-checked={draft.icon === k} aria-label={TOOL_ICON_LABEL[k]} title={TOOL_ICON_LABEL[k]}
+              onClick={() => set({ icon: k })}
+              style={{ ...chip(draft.icon === k, 'lg'), height: 'auto', padding: 4, borderRadius: 'var(--float-radius-card)' }}>
+              <ToolIcon icon={k} tone="parent" size={40} glyph={22} radius={10} />
+            </button>
+          ))}
+          <Button size="sm" kind={draft.icon === null ? 'on' : 'secondary'} aria-pressed={draft.icon === null}
+            style={{ alignSelf: 'center' }} onClick={() => set({ icon: null })}>None</Button>
+        </div>
       </div>
       <label style={label}>Summary
         <input style={{ ...input, marginTop: 4, fontWeight: 400 }} placeholder="One line, shown in lists"
@@ -215,6 +232,7 @@ export default function AdminTools() {
       {tools.length === 0 && editing !== 'new' && <p style={hint}>No pages yet.</p>}
       {tools.map(t => editing === t.id ? <div key={t.id} style={{ padding: '12px 0', borderTop: '1px solid var(--float-border)' }}>{form}</div> : (
         <div key={t.id} style={row}>
+          <ToolIcon icon={t.icon} tone="parent" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--float-text-strong)' }}>
               {t.name}{' '}
