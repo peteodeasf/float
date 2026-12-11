@@ -3,6 +3,7 @@
 It builds its rows through the models, so a migration that leaves it behind fails here in CI, not on
 the morning of a demo. It deletes patients, so the refusals are tested as carefully as the build.
 """
+import uuid
 from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
@@ -14,6 +15,7 @@ from app.models.action_plan import AccommodationAnswer, ActionPlan, ActionPlanIt
 from app.models.downward_arrow import DownwardArrow
 from app.models.experiment import AccommodationNote, Experiment
 from app.models.formulation import ClinicalFormulation
+from app.models.message import Message
 from app.models.monitoring import MonitoringEntry, MonitoringForm
 from app.models.patient import PatientProfile
 from app.models.session_note import SessionNote
@@ -27,7 +29,7 @@ FAMILIES_BY_AGE = sorted(FAMILIES, key=lambda f: f["child"]["age"])  # the order
 TODAY = date.today()
 CENTRAL = ZoneInfo("America/Chicago")
 COUNTED = (User, PatientProfile, MonitoringEntry, AvoidanceBehavior, DownwardArrow, SessionNote,
-           ActionPlan, Experiment)
+           ActionPlan, Experiment, Message)
 
 
 @pytest.fixture
@@ -162,10 +164,12 @@ async def test_reset_twice_builds_the_same_two_families(api, db, practice):
     assert first.status_code == 200, first.text
     counts = [await _count(db, m) for m in COUNTED]
 
-    # The live demo adds a note and a monitoring entry; the reset clears them.
+    # The live demo adds a note and a chat message; the reset clears them.
     child = (await _children(db, practice))[0]
     db.add(SessionNote(patient_id=child.id, organization_id=practice.id,
                        practitioner_id=practice.clinician.id, content="Live recording", is_draft=True))
+    db.add(Message(organization_id=practice.id, patient_id=child.id, sender_user_id=child.user_id,
+                   recipient_user_id=practice.clinician.user_id, content="Live message"))
     await db.flush()
 
     second = await api.post("/admin/demo/reset")
@@ -287,6 +291,32 @@ async def test_earlier_plan_with_a_week_of_progress(db, built):
         answers = await _count(db, AccommodationAnswer, AccommodationAnswer.action_plan_item_id.in_(
             [i.id for i in items if i.kind == "accommodation"]))
         assert answers == kinds.count("accommodation")
+
+
+# Chat: the child's thread and the parent's, each in its own audience, as the app reads them.
+async def test_chat_history_for_child_and_parent(api, db, practice, built):
+    _, children = built
+    for child, f in zip(children, FAMILIES_BY_AGE):
+        chat = f["chat"]
+        assert chat["child"] and chat["parent"]
+        # The clinician's Chat tab: the child's thread, then the parent's.
+        api.sign_in_as(await db.get(User, practice.clinician.user_id))
+        teen = (await api.get(f"/patients/{child.id}/messages")).json()
+        assert [m["content"] for m in teen] == [m["text"] for m in chat["child"]]
+        parents = (await api.get(f"/patients/{child.id}/parent-messages")).json()
+        assert [m["content"] for m in parents] == [m["text"] for m in chat["parent"]]
+        # The child's own chat has none of the parent's messages, and the parent's none of the child's.
+        api.sign_in_as(await db.get(User, child.user_id))
+        assert [m["content"] for m in (await api.get("/patient/messages")).json()] == [
+            m["text"] for m in chat["child"]]
+        parent_id = parents[0]["sender_user_id"] if parents[0]["sender_user_id"] != str(practice.clinician.user_id) \
+            else parents[0]["recipient_user_id"]
+        api.sign_in_as(await db.get(User, uuid.UUID(parent_id)))
+        assert [m["content"] for m in (await api.get("/parent/messages")).json()] == [
+            m["text"] for m in chat["parent"]]
+        # Messages the family sent and left unread show as unread to the clinician.
+        unread = await _count(db, Message, Message.patient_id == child.id, Message.read_at.is_(None))
+        assert unread == sum(1 for t in chat.values() for m in t if m.get("unread"))
 
 
 # The data file is Peter's to edit. A name that does not match fails here, with the name.

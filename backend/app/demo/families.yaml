@@ -319,6 +319,23 @@ families:
     - {accommodation: Lying with her until she falls asleep, answer: every_time}
     reward: {text: Pick the Friday movie, for: Mom leaving the room at bedtime five nights in a row, given_on_day: 5}
 
+  # Chat, over the plan week. The child has one thread with the clinician; each parent has their
+  # own. `from` is clinician, child or parent. `at` is the time, Central, 24-hour. `unread: true`
+  # leaves a message the family sent unread, so the clinician sees a badge on the Chat tab.
+  chat:
+    child:
+    - {days_ago: 6, at: "16:00", from: clinician, text: "Hi Lily! How did it go last night when Mom left the room for 5 minutes?"}
+    - {days_ago: 6, at: "19:30", from: child, text: "Good. She came back like she said."}
+    - {days_ago: 5, at: "09:10", from: clinician, text: "That's great, Lily. Your brain is learning that Mom comes back."}
+    - {days_ago: 3, at: "20:15", from: child, text: "The 10 minute one was too hard tonight. I went to find Mom."}
+    - {days_ago: 2, at: "09:00", from: clinician, text: "Thank you for telling me. Trying it still counts. Want to try again tomorrow night?"}
+    - {days_ago: 1, at: "20:30", from: child, text: "I did it! I was asleep before the third check.", unread: true}
+    parent:
+    - {days_ago: 5, at: "21:10", from: parent, text: "Quick question. We're going out tomorrow night. If Lily texts more than once, do I really not answer? What if something is actually wrong?"}
+    - {days_ago: 4, at: "09:20", from: clinician, text: "Good question. Answer the first text and tell her when you'll be home. If something is really wrong, the sitter will call you."}
+    - {days_ago: 3, at: "08:45", from: parent, text: "We went out last night. I answered all of them. It was so hard not to."}
+    - {days_ago: 3, at: "12:30", from: clinician, text: "Thanks for being honest. It is hard. Next time, try answering just the first one. We'll talk it through at our next session."}
+
 
 # ── Social anxiety, 13 ──────────────────────────────────────────────────────────────────────────
 - key: social
@@ -589,3 +606,19 @@ families:
     - {accommodation: Ordering for him at restaurants, note: Wait and let Ethan order. Don't order for him., answer: mostly}
     - {accommodation: Answering the phone and door for him, answer: not_yet}
     reward: {text: An extra hour of gaming on Saturday, for: Saying hi to a classmate on five school days, given_on_day: 6}
+
+  # Chat, over the plan week. The child has one thread with the clinician; each parent has their
+  # own. `from` is clinician, child or parent. `at` is the time, Central, 24-hour. `unread: true`
+  # leaves a message the family sent unread, so the clinician sees a badge on the Chat tab.
+  chat:
+    child:
+    - {days_ago: 6, at: "15:30", from: clinician, text: "Hey Ethan, how's saying hi going so far?"}
+    - {days_ago: 6, at: "16:10", from: child, text: "ok. did it today and yesterday"}
+    - {days_ago: 4, at: "18:40", from: child, text: "ordered my own food at the taco place. it was fine"}
+    - {days_ago: 3, at: "08:50", from: clinician, text: "Nice work. What did The Spotlight say would happen, and what actually happened?"}
+    - {days_ago: 3, at: "17:20", from: child, text: "said i'd mess it up. i didn't"}
+    - {days_ago: 2, at: "15:45", from: child, text: "marcus asked me to sit with him at lunch", unread: true}
+    parent:
+    - {days_ago: 6, at: "20:30", from: parent, text: "We went to a burger place tonight and he froze. I ended up ordering for him. Should I have just waited?"}
+    - {days_ago: 5, at: "09:15", from: clinician, text: "That's okay. Ordering starts on his plan later this week. When it does, wait and let him order, even if it feels like a long time."}
+    - {days_ago: 3, at: "21:00", from: parent, text: "Long line tonight and he couldn't do it. We left and ate somewhere else. Was that the right call?", unread: true}
