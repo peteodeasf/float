@@ -1292,7 +1292,7 @@ async def generate_preliminary_report(
         except cs.AnalysisConflict as e:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="The case summary changed while it was being updated. Please try again.",
+                detail="Building Blocks changed while they were being updated. Please try again.",
             ) from e
 
     formulation = (await db.execute(

@@ -987,7 +987,7 @@ export default function PatientPage() {
                   {/* An approved note goes into the Case Summary on its own; a draft does not. */}
                   {!n.is_draft && analyzedAt.has(n.id) && (
                     <div style={{ marginTop: '10px', fontSize: '11px', color: 'var(--float-text-hint)' }}>
-                      Added to the Case Summary {new Date(analyzedAt.get(n.id)!).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      Added to Building Blocks {new Date(analyzedAt.get(n.id)!).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                     </div>
                   )}
                 </div>
@@ -1119,7 +1119,7 @@ export default function PatientPage() {
     <div style={cardStyle}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '12px' }}>
         <div>
-          <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--float-text)', margin: 0 }}>Case Summary</h2>
+          <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--float-text)', margin: 0 }}>Building Blocks</h2>
           {preliminaryReport?.generated_at && !summaryUpdating && (
             <p style={{ fontSize: '12px', color: 'var(--float-text-hint)', margin: '2px 0 0' }}>
               Last updated {new Date(preliminaryReport.generated_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
@@ -1134,14 +1134,14 @@ export default function PatientPage() {
       </div>
       {/* How the summary is built, said once, plainly (Peter, 2026-11-18). */}
       <p style={{ fontSize: '13px', color: 'var(--float-text-secondary)', lineHeight: 1.55, margin: '0 0 20px', padding: '10px 14px', background: 'var(--float-surface-sunken)', borderRadius: 'var(--float-radius-control)' }}>
-        This summary is generated from two sources: the parents' monitoring log and your approved session notes.
-        It updates automatically whenever a parent logs a new observation or you add, edit or approve a session note.
+        Building Blocks are generated from two sources: the parents' monitoring log and your approved session notes.
+        They update automatically whenever a parent logs a new observation or you add, edit or approve a session note.
         Use Refresh to update at any time.
       </p>
       {(reportLoading || summaryUpdating) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 0', marginBottom: preliminaryReport ? '12px' : 0 }}>
           <div className="animate-spin" style={{ width: '20px', height: '20px', border: '3px solid var(--float-border)', borderTopColor: 'var(--float-primary)', borderRadius: '50%' }} />
-          <span style={{ fontSize: '13px', color: 'var(--float-text-secondary)' }}>Updating the case summary…</span>
+          <span style={{ fontSize: '13px', color: 'var(--float-text-secondary)' }}>Updating Building Blocks…</span>
         </div>
       )}
       {reportError && <p style={{ fontSize: '13px', color: 'var(--float-danger)', margin: '0 0 4px' }}>{reportError}</p>}
@@ -1149,8 +1149,8 @@ export default function PatientPage() {
       {!reportLoading && (preliminaryReport ? caseSummarySections : (!summaryUpdating && (
         <p style={{ fontSize: '13px', color: 'var(--float-text-hint)', margin: 0, lineHeight: 1.5 }}>
           {canRefresh
-            ? 'No case summary yet. Press Refresh to build it. Nothing is added to the plan automatically — you add situations yourself in the ladder builder.'
-            : 'The case summary builds itself once there are 3 monitoring entries or an approved session note.'}
+            ? 'No Building Blocks yet. Press Refresh to build them. Nothing is added to the plan automatically — you add situations yourself in the ladder builder.'
+            : 'Building Blocks build themselves once there are 3 monitoring entries or an approved session note.'}
         </p>
       )))}
     </div>
@@ -1769,7 +1769,7 @@ export default function PatientPage() {
             { id: 'monitoring', label: 'Monitoring' },
             { id: 'sessions', label: 'Sessions' },
             // After Sessions, before Plan (Peter, 2026-12-09).
-            { id: 'summary', label: 'Case Summary' },
+            { id: 'summary', label: 'Building Blocks' },
             { id: 'plan', label: 'Plan' },
             { id: 'progress', label: 'Progress' },
             { id: 'chat', label: 'Chat', b: unreadMessageCount },

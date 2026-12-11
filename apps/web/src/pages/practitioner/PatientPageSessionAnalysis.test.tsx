@@ -51,22 +51,22 @@ describe('Session notes and the Case Summary', () => {
     expect(screen.queryByText(/Coming soon/)).toBeNull()
   })
 
-  it('says when an approved note was added to the Case Summary', async () => {
+  it('says when an approved note was added to Building Blocks', async () => {
     openSessionsTab({
       situations: [], parental_responses: [], safety_behaviors: [],
       safety_section_label: 'Safety & avoidance behaviors',
       session_additions: [{ session_note_id: 'n1', session_date: '2026-10-15', analyzed_at: '2026-10-21T12:00:00Z',
         situations: [], parental_responses: [], safety_behaviors: [], comments: [], notes: [] }],
     })
-    expect(await screen.findByText(/Added to the Case Summary Oct 21/)).toBeTruthy()
+    expect(await screen.findByText(/Added to Building Blocks Oct 21/)).toBeTruthy()
   })
 })
 
 describe('Refresh', () => {
-  it('is what the Case Summary button is called', async () => {
+  it('is what the Building Blocks button is called', async () => {
     openSessionsTab(null, 'summary')
     expect(await screen.findByRole('button', { name: 'Refresh' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /analyze/i })).toBeNull()
-    expect(screen.getByText(/updates automatically whenever a parent logs a new observation/)).toBeTruthy()
+    expect(screen.getByText(/update automatically whenever a parent logs a new observation/)).toBeTruthy()
   })
 })

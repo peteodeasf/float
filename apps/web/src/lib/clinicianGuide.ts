@@ -129,8 +129,8 @@ function goalsFor(step: Step, d: GuideInput): Goal[] {
         tracked('monitoring-sent', 'Send the monitoring form', d.monitoringSent ? 'Sent' : 'Not yet', d.monitoringSent,
           'A week of observations from the parents is what the first meeting is built on.'),
         tracked('observations', 'Wait for a week of observations', `${d.monitoringEntries} so far`, enough,
-          'The Case Summary builds itself once there are 3.'),
-        tracked('case-summary', 'Review the Case Summary before the meeting', d.hasCaseSummary ? 'Ready' : `Builds itself from ${OBSERVATIONS_NEEDED} observations`, d.hasCaseSummary,
+          'Building Blocks build themselves once there are 3.'),
+        tracked('case-summary', 'Review Building Blocks before the meeting', d.hasCaseSummary ? 'Ready' : `Build themselves from ${OBSERVATIONS_NEEDED} observations`, d.hasCaseSummary,
           `It pulls ${name}'s trigger situations, behaviors and the parents' responses out of the log.`),
       ]
     }

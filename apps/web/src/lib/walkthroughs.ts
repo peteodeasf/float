@@ -61,7 +61,7 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
     know: [
       'Agreement to record is asked once per patient. Later recordings do not ask again.',
       'Float deletes the audio once the transcript is saved. The transcript is kept with the note.',
-      'An approved note is added to the Case Summary. A draft is not, until you approve it.',
+      'An approved note is added to Building Blocks. A draft is not, until you approve it.',
     ],
   },
 
@@ -162,20 +162,20 @@ export const WALKTHROUGHS: Record<WalkthroughId, Walkthrough> = {
   },
 
   summary: {
-    title: 'How the case summary works',
+    title: 'How Building Blocks work',
     for: "A summary of the case, written by AI from the parents' monitoring and your approved session notes.",
     before: 'You need at least three observations from the parents, or one approved session note.',
     steps: [
-      { id: 'update', title: 'Let it update', body: 'It updates by itself when a parent adds an observation, or when you approve a session note. While it runs, the current summary stays on screen.' },
-      { title: 'Update it yourself', body: 'Click Refresh to update it now. Last updated shows when it was last written.', show: 'ai-refresh' },
+      { id: 'update', title: 'Let them update', body: 'They update by themselves when a parent adds an observation, or when you approve a session note. While they update, the current Building Blocks stay on screen.' },
+      { title: 'Update them yourself', body: 'Click Refresh to update them now. Last updated shows when they were last written.', show: 'ai-refresh' },
       { title: 'Read the situations', body: 'Situations lists each situation with its Fear Level, lowest first.' },
       { title: 'Read the other sections', body: 'Parental responses, safety and avoidance behaviors, and notes from sessions. A section only shows when it has items.' },
       { title: 'See where an item came from', body: 'Items added from a session say which session, for example "from session, Oct 15".' },
     ],
     seesLabel: 'What the family sees',
-    sees: 'Nothing. The parent and child apps cannot show the case summary.',
+    sees: 'Nothing. The parent and child apps cannot show Building Blocks.',
     know: [
-      'You cannot edit the summary here. It changes when session notes or monitoring change.',
+      'You cannot edit Building Blocks here. They change when session notes or monitoring change.',
       'Nothing is added to the plan by itself. You add situations to the ladder yourself.',
       'Draft session notes are left out until you approve them.',
     ],
