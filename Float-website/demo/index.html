@@ -45,11 +45,11 @@
     .logo { position: absolute; top: -82px; left: 40px; }
     .logo svg { height: 40px; width: auto; display: block; }
 
-    /* The diagram is drawn on a fixed 1440 x 700 stage and scaled to fit the window. */
+    /* The diagram is drawn on a fixed 1660 x 880 stage and scaled to fit the window. */
     .viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
-    .stage { position: relative; width: 1440px; height: 880px; margin-top: 100px; flex: none; transform-origin: center; }
+    .stage { position: relative; width: 1660px; height: 880px; margin-top: 100px; flex: none; transform-origin: center; }
     .arrows { position: absolute; inset: 0; overflow: visible; }
-    .flow-area { position: absolute; left: 0; top: 80px; width: 1440px; height: 800px; }
+    .flow-area { position: absolute; left: 0; top: 80px; width: 1660px; height: 800px; }
     .title {
       position: absolute; left: 50%; top: -92px; transform: translateX(-50%); white-space: nowrap;
       font-family: 'DM Serif Display', serif; font-weight: 400;
@@ -203,9 +203,17 @@
     .legend span { display: inline-flex; align-items: center; gap: 5px; }
     .legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 
+    .flow-label {
+      position: absolute;
+      left: 425px; top: 375px; width: 150px;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      font-size: 13px; font-weight: 600; letter-spacing: 0.08em; line-height: 1.5; text-transform: uppercase;
+      color: var(--teal-mid);
+    }
     .loop-label {
       position: absolute;
-      left: 720px; top: 760px;
+      left: 830px; top: 775px;
       transform: translate(-50%, -50%);
       font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
       color: var(--teal-mid);
@@ -228,21 +236,21 @@
         <span class="guide-dot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0d3d3a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span>
         Guided through every step
       </div>
-      <svg class="arrows" viewBox="0 0 1440 880" fill="none">
+      <svg class="arrows" viewBox="0 0 1660 880" fill="none">
         <g stroke="#9af6e4" stroke-linecap="round">
-          <path d="M60,62 H1400" stroke-width="3"/>
+          <path d="M60,62 H1620" stroke-width="3"/>
           <g stroke-width="2" stroke-dasharray="2 7">
-            <path d="M175,70 V80"/><path d="M505,70 V215"/><path d="M865,70 V120"/><path d="M1245,70 V215"/>
+            <path d="M190,70 V80"/><path d="M665,70 V205"/><path d="M1060,70 V110"/><path d="M1460,70 V205"/>
           </g>
         </g>
         <g fill="#0d3d3a" stroke="#9af6e4" stroke-width="3">
-          <circle cx="175" cy="62" r="8"/><circle cx="505" cy="62" r="8"/><circle cx="865" cy="62" r="8"/><circle cx="1245" cy="62" r="8"/>
+          <circle cx="190" cy="62" r="8"/><circle cx="665" cy="62" r="8"/><circle cx="1060" cy="62" r="8"/><circle cx="1460" cy="62" r="8"/>
         </g>
       </svg>
 
       <div class="flow-area">
 
-      <svg class="arrows" viewBox="0 0 1440 800" fill="none">
+      <svg class="arrows" viewBox="0 0 1660 800" fill="none">
         <defs>
           <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0,0 L10,5 L0,10 z" fill="#9af6e4"/>
@@ -250,21 +258,21 @@
         </defs>
         <g stroke="#9af6e4" stroke-width="3" stroke-linecap="round">
           <!-- 1 → 2, and both feed 3 -->
-          <path d="M175,352 V394" marker-end="url(#head)"/>
-          <path d="M312,175 C345,175 335,320 366,320" marker-end="url(#head)"/>
-          <path d="M312,565 C345,565 335,410 366,410" marker-end="url(#head)"/>
+          <path d="M190,372 V404" marker-end="url(#head)"/>
+          <path d="M342,185 C430,185 420,330 508,330" marker-end="url(#head)"/>
+          <path d="M342,575 C430,575 420,420 508,420" marker-end="url(#head)"/>
           <!-- 3 → 4 → 5 -->
-          <path d="M642,365 H694" marker-end="url(#head)"/>
-          <path d="M1032,365 H1084" marker-end="url(#head)"/>
+          <path d="M822,365 H876" marker-end="url(#head)"/>
+          <path d="M1242,365 H1296" marker-end="url(#head)"/>
           <!-- 5 back to 2: the next session -->
-          <path d="M1245,597 V742 Q1245,760 1227,760 H193 Q175,760 175,742 V736" stroke-dasharray="2 9" marker-end="url(#head)"/>
+          <path d="M1460,607 V757 Q1460,775 1442,775 H208 Q190,775 190,757 V746" stroke-dasharray="2 9" marker-end="url(#head)"/>
         </g>
       </svg>
 
       <!-- 1 Monitoring -->
-      <div class="card" style="left:40px; top:0px; width:270px; height:350px;">
+      <div class="card" style="left:40px; top:0px; width:300px; height:370px;">
         <div class="card-head"><span class="num">1</span><h2>Monitoring</h2></div>
-        <p class="cap">Parents observe and record anxious moments at home with their child</p>
+        <p class="cap">Parents observe and record situations that trigger anxiety for their child</p>
         <div class="art">
           <div class="entry"><span class="fl fl7">7</span><div class="lines"><div class="bar" style="width:90%"></div><div class="bar" style="width:60%"></div></div></div>
           <div class="entry"><span class="fl fl8">8</span><div class="lines"><div class="bar" style="width:75%"></div><div class="bar" style="width:50%"></div></div></div>
@@ -273,9 +281,9 @@
       </div>
 
       <!-- 2 Sessions -->
-      <div class="card" style="left:40px; top:400px; width:270px; height:330px;">
+      <div class="card" style="left:40px; top:410px; width:300px; height:330px;">
         <div class="card-head"><span class="num">2</span><h2>Sessions</h2></div>
-        <p class="cap">Record or save your session notes</p>
+        <p class="cap">Record or save session notes for your therapy sessions</p>
         <div class="art">
           <div class="rec">
             <span class="mic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
@@ -291,10 +299,10 @@
         </div>
       </div>
 
-      <!-- 3 Case summary -->
-      <div class="card" style="left:366px; top:135px; width:276px; height:460px;">
-        <div class="card-head"><span class="num">3</span><h2>Case summary</h2></div>
-        <p class="cap">Summary identifying situations, safety and avoidance behaviors, and accommodations</p>
+      <!-- 3 Building Blocks -->
+      <div class="card" style="left:510px; top:125px; width:310px; height:480px;">
+        <div class="card-head"><span class="num">3</span><h2>Building Blocks</h2></div>
+        <p class="cap">Automatically identifies trigger situations, child safety &amp; avoidance behaviors and parental accommodations.</p>
         <div class="art">
           <div class="sum-row"><span class="tag">Situations</span><div class="bar" style="width:90%"></div><div class="bar" style="width:70%"></div></div>
           <div class="sum-row"><span class="tag">Safety &amp; avoidance</span><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div></div>
@@ -302,10 +310,10 @@
         </div>
       </div>
 
-      <!-- 4 Plan -->
-      <div class="card" style="left:694px; top:40px; width:338px; height:650px;">
-        <div class="card-head"><span class="num">4</span><h2>Plan</h2></div>
-        <p class="cap">Build the exposure ladder, the accommodations ladder, and your action plans</p>
+      <!-- 4 Treatment Plan -->
+      <div class="card" style="left:880px; top:30px; width:360px; height:680px;">
+        <div class="card-head"><span class="num">4</span><h2>Treatment Plan</h2></div>
+        <p class="cap">Build the exposure ladders, parental accommodations plan, and an action plan for homework between sessions.</p>
         <div class="art" style="justify-content:flex-start; gap:8px;">
           <span class="tag">Exposure ladder</span>
           <div class="plan-col">
@@ -330,9 +338,9 @@
       </div>
 
       <!-- 5 Progress -->
-      <div class="card" style="left:1084px; top:135px; width:322px; height:460px;">
+      <div class="card" style="left:1300px; top:125px; width:320px; height:480px;">
         <div class="card-head"><span class="num">5</span><h2>Progress</h2></div>
-        <p class="cap">Monitor progress in between sessions</p>
+        <p class="cap">Monitor progress on the action plan work between sessions: BIP, Fear Level, Exposures Completed / Feedback</p>
         <div class="art">
           <div class="chart">
             <svg viewBox="0 0 180 100" width="100%" fill="none">
@@ -352,16 +360,17 @@
         </div>
       </div>
 
+      <div class="flow-label">Automatically analyzed</div>
       <div class="loop-label">Next session</div>
       </div>
     </div>
   </div>
 
   <script>
-    // Scale the 1440 x 700 diagram to fit the window, leaving room for the logo.
+    // Scale the 1660 x 880 diagram to fit the window, leaving room for the logo.
     const stage = document.getElementById('stage');
     function fit() {
-      const s = Math.min(window.innerWidth / 1500, (window.innerHeight - 40) / 1000);
+      const s = Math.min(window.innerWidth / 1720, (window.innerHeight - 40) / 1000);
       stage.style.transform = 'translateY(-30px) scale(' + s + ')';
     }
     window.addEventListener('resize', fit);
