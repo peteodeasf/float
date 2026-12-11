@@ -30,6 +30,7 @@ from app.models.downward_arrow import DownwardArrow
 from app.models.experiment import AccommodationBehavior, AccommodationNote, Experiment
 from app.models.formulation import ClinicalFormulation
 from app.models.insight import KIND_ACCOMMODATION, KIND_BEHAVIOR, KIND_SITUATION
+from app.models.message import Message
 from app.models.monitoring import MonitoringEntry, MonitoringForm, MonitoringNote, MonitoringRecipient
 from app.models.organization import Organization
 from app.models.patient import (
@@ -480,6 +481,28 @@ async def _build_family(db, practice, clinician, f: dict, today: date, password_
     action_plan.published_at = shared_at
     for item, answer in parent_items:
         await action_plan_service.answer_accommodation(db, item, answer, "parent", parent_user.id)
+    await db.flush()
+
+    # ── Chat: the child's thread with the clinician, and the parent's ──
+    # Stored the way the app's own send routes store them: the child's thread is audience "teen",
+    # the parent's is audience "parent", so neither shows in the other's chat.
+    family_user = {"child": (child_user.id, "teen", "patient"), "parent": (parent_user.id, "parent", "parent")}
+    for thread, messages in f.get("chat", {}).items():
+        user_id, audience, sender_type = family_user[thread]
+        for m in messages:
+            sent = datetime.combine(days_ago(m["days_ago"]), time.fromisoformat(m["at"]),
+                                    tzinfo=_EVENING.tzinfo)
+            from_family = m["from"] == thread
+            if not from_family and m["from"] != "clinician":
+                raise BadDemoData(f"{kid['name']}'s {thread} chat: a message is from {m['from']!r}")
+            db.add(Message(
+                organization_id=org_id, patient_id=child.id, message_type="general", audience=audience,
+                sender_user_id=user_id if from_family else clinician.user_id,
+                recipient_user_id=clinician.user_id if from_family else user_id,
+                sender_type=sender_type if from_family else None,
+                content=m["text"], created_at=sent,
+                read_at=None if m.get("unread") else sent + timedelta(hours=1),
+            ))
     await db.flush()
 
     return FamilyLink(
