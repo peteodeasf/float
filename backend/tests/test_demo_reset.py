@@ -263,18 +263,18 @@ async def test_suggestions_left_for_the_live_demo(api, db, practice, built):
             select(TreatmentPlan.id).where(TreatmentPlan.patient_id == child.id))) >= 1
 
 
-# Parts 5 and 6: the earlier plan, shared, with rungs 1 and 2, and 14 days of progress on it.
-async def test_earlier_plan_with_two_weeks_of_progress(db, built):
+# Parts 5 and 6: the earlier plan, shared, with rungs 1 and 2, and 7 days of progress on it.
+async def test_earlier_plan_with_a_week_of_progress(db, built):
     for child, f in zip(built[1], FAMILIES_BY_AGE):
         plan = (await db.execute(select(ActionPlan).where(ActionPlan.patient_id == child.id))).scalar_one()
         assert plan.published_at is not None and action_plan_service.state_of(plan, TODAY) == "current"
-        assert plan.session_date == TODAY - timedelta(days=14)
+        assert plan.session_date == TODAY - timedelta(days=demo.PLAN_DAYS)
         items = (await db.execute(select(ActionPlanItem).where(ActionPlanItem.action_plan_id == plan.id))).scalars().all()
         kinds = [i.kind for i in items]
         assert kinds.count("exposure") == 2 and kinds.count("reward") == 1 and "accommodation" in kinds
 
         exps = (await db.execute(select(Experiment).where(Experiment.patient_id == child.id))).scalars().all()
-        assert all(TODAY - timedelta(days=14) <= e.scheduled_date.astimezone(CENTRAL).date() < TODAY
+        assert all(TODAY - timedelta(days=demo.PLAN_DAYS) <= e.scheduled_date.astimezone(CENTRAL).date() < TODAY
                    for e in exps)
         statuses = [e.status for e in exps]
         assert statuses.count("too_hard") == 1 and statuses.count("committed") >= 1
@@ -308,3 +308,10 @@ def test_the_data_file_names_match():
         # on the earlier plan needs a day the child missed.
         for ex in f["earlier_plan"]["exposures"]:
             assert any(d.get("missed") for d in ex["days"]), f"rung {ex['rung']} has no missed day"
+        # Each exposure gets easier: every number goes down from one done day to the next.
+        for ex in f["earlier_plan"]["exposures"]:
+            assert all(d["day"] <= demo.PLAN_DAYS for d in ex["days"]), f"rung {ex['rung']} runs past the plan"
+            done = [d for d in sorted(ex["days"], key=lambda d: d["day"]) if "expected" in d]
+            for a, b in zip(done, done[1:]):
+                for k in ("expected", "felt", "before", "after"):
+                    assert b[k] < a[k], f"rung {ex['rung']}: {k} goes up from day {a['day']} to day {b['day']}"

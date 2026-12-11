@@ -12,9 +12,9 @@ One admin button rebuilds the two demo families before each demo, so every live 
 
 - `backend/app/demo/families.yaml` — all the clinical content for both families (separation
   anxiety, child 10; social anxiety, child 13): monitoring entries, situations, behaviors, rungs,
-  downward arrows, accommodations, notes, transcript, the earlier action plan and its 14 days of
+  downward arrows, accommodations, notes, transcript, the earlier action plan and its 7 days of
   progress. Plain text, one place, so Peter can correct it without touching code. Days are counted
-  back from the day of the reset (`days_ago`), or as plan days 1–14.
+  back from the day of the reset (`days_ago`), or as plan days 1–7.
 - `backend/app/demo/reset.py` — reads the file and writes it through the models, like
   `seed_local.py`.
 - `POST /admin/demo/reset` — admin only. Returns only when it finished: the families' links are on their patient pages (Peter, 2026-12-09).
@@ -54,10 +54,10 @@ The reset refuses:
 6. Treatment plan: situations, two or three safety/avoidance behaviors under each, six rungs.
    Downward arrows on rungs 1 and 2 only.
 7. Accommodations under each situation, child ratings on most, one parent note.
-8. Session notes: one approved (two weeks ago), one draft from a recording (today) with a
+8. Session notes: one approved (a week ago), one draft from a recording (today) with a
    three-speaker transcript.
-9. The earlier action plan: started 14 days ago, ends today, shared. Rungs 1 and 2, one or two
-   accommodations, one reward. Its 14 days of exposures (done, too hard, missed), the parent's
+9. The earlier action plan: started 7 days ago, ends today, shared. Rungs 1 and 2, one or two
+   accommodations, one reward. Its 7 days of exposures (done, too hard, missed), the parent's
    answers and the reward.
 
 ## Tests
