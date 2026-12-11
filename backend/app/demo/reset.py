@@ -53,7 +53,7 @@ EMAIL_DOMAIN = "demo.example.com"
 
 #: Days of the earlier action plan. Day 1 is this many days before the reset; the last is the day
 #: before it.
-PLAN_DAYS = 14
+PLAN_DAYS = 7
 
 
 class DemoNotSetUp(Exception):
@@ -419,7 +419,7 @@ async def _build_family(db, practice, clinician, f: dict, today: date, password_
         preliminary_report=report,
     ))
 
-    # ── The earlier action plan and its 14 days ──
+    # ── The earlier action plan and its days ──
     ep = f["earlier_plan"]
     action_plan = ActionPlan(
         patient_id=child.id, organization_id=org_id, practitioner_id=clinician.id,
