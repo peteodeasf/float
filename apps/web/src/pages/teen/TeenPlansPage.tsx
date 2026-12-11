@@ -6,6 +6,7 @@ import { getMyActionPlan, type ActionPlanItem } from '../../api/action_plans'
 import TeenScreen from '../../components/teen/TeenScreen'
 import TeenTabBar from '../../components/teen/TeenTabBar'
 import teen from '../../styles/teenTokens'
+import { ToolIcon } from '../../components/ui/ToolIcon'
 
 const SECTIONS: { kind: ActionPlanItem['kind']; title: string }[] = [
   { kind: 'exposure', title: 'Practice' },
@@ -16,17 +17,20 @@ const SECTIONS: { kind: ActionPlanItem['kind']; title: string }[] = [
 
 function Line({ item }: { item: ActionPlanItem }) {
   return (
-    <li style={{ padding: '10px 0', borderTop: `1px solid ${teen.color.mintSoft}` }}>
-      <div style={{ ...teen.type.body, fontSize: 15, fontWeight: 600, color: teen.color.ink }}>{item.label}</div>
-      {item.kind === 'reward' && item.reward_for && (
-        <div style={{ ...teen.type.body, fontSize: 13.5, color: teen.color.inkSoft, marginTop: 3 }}>For: {item.reward_for}</div>
-      )}
-      {(item.example_how_used || (!item.tool_name && item.tool_summary)) && (
-        <div style={{ ...teen.type.body, fontSize: 13.5, color: teen.color.inkSoft, marginTop: 3 }}>{item.example_how_used || item.tool_summary}</div>
-      )}
-      {item.note && (
-        <div style={{ ...teen.type.body, fontSize: 13.5, color: teen.color.inkSoft, marginTop: 3 }}>{item.note}</div>
-      )}
+    <li style={{ padding: '10px 0', borderTop: `1px solid ${teen.color.mintSoft}`, display: 'flex', alignItems: 'center', gap: 12 }}>
+      {item.kind === 'tool' && <ToolIcon icon={item.tool_icon} tone="teen" size={40} glyph={22} radius={12} />}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ ...teen.type.body, fontSize: 15, fontWeight: 600, color: teen.color.ink }}>{item.label}</div>
+        {item.kind === 'reward' && item.reward_for && (
+          <div style={{ ...teen.type.body, fontSize: 13.5, color: teen.color.inkSoft, marginTop: 3 }}>For: {item.reward_for}</div>
+        )}
+        {(item.example_how_used || (!item.tool_name && item.tool_summary)) && (
+          <div style={{ ...teen.type.body, fontSize: 13.5, color: teen.color.inkSoft, marginTop: 3 }}>{item.example_how_used || item.tool_summary}</div>
+        )}
+        {item.note && (
+          <div style={{ ...teen.type.body, fontSize: 13.5, color: teen.color.inkSoft, marginTop: 3 }}>{item.note}</div>
+        )}
+      </div>
     </li>
   )
 }

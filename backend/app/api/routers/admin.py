@@ -16,7 +16,7 @@ from app.models.setup_link import SetupLink
 from app.models.patient import PatientProfile, PractitionerProfile, ParentPatientLink
 from app.models.experiment import Experiment
 from app.models.jit_content import Tag, JitTip, JitTipTag
-from app.models.tool import Tool, ToolImage
+from app.models.tool import ICONS as TOOL_ICONS, Tool, ToolImage
 from app.demo import reset as demo_reset
 from app.services import tool_service
 from app.services import practice_service
@@ -1040,6 +1040,7 @@ class ToolPayload(BaseModel):
     kind: Literal["tool", "strategy"] = "tool"
     audience: Literal["child", "parent", "both"] = "both"
     summary: str | None = None
+    icon: str | None = None
     blocks: list[dict] = []
     examples: list[ToolExampleIn] = []
     display_order: int = 0
@@ -1054,6 +1055,11 @@ async def _apply_tool(db: AsyncSession, t: Tool, body: ToolPayload) -> None:
     t.name = body.name.strip()
     t.kind, t.audience = body.kind, body.audience
     t.summary = (body.summary or "").strip() or None
+    # Left as it is when not sent, so an admin app from before icons cannot clear one.
+    if "icon" in body.model_fields_set:
+        if body.icon is not None and body.icon not in TOOL_ICONS:
+            raise HTTPException(status_code=422, detail="Pick an icon from the list")
+        t.icon = body.icon
     t.blocks = blocks
     t.display_order = body.display_order
     t.is_published = body.is_published

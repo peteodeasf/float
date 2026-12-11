@@ -29,6 +29,7 @@ export interface ActionPlanItem {
   /** The page a line comes from when it is one of its examples ("Mottos"). */
   tool_name?: string | null
   tool_summary?: string | null
+  tool_icon?: string | null
   /** How the picked example is used. */
   example_how_used?: string | null
   /** Ticked, or for an exposure, recorded at least once during the plan. */

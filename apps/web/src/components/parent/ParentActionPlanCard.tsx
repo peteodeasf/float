@@ -5,11 +5,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getParentActionPlan, parentAnswer, parentTick, type ActionPlan, type ActionPlanItem } from '../../api/action_plans'
 import { ANSWERS, type AccommodationAnswer } from '../../lib/accommodationAnswers'
 import teen from '../../styles/teenTokens'
+import { ToolIcon, toneOf } from '../ui/ToolIcon'
 
-const GROUPS: { kinds: ActionPlanItem['kind'][]; title: (child: string) => string }[] = [
-  { kinds: ['exposure', 'tool'], title: c => `For ${c}` },
-  { kinds: ['accommodation', 'parent_instruction'], title: () => 'For you' },
-  { kinds: ['reward'], title: () => 'Rewards' },
+// A tool the clinician put in Parent work is the parent's, under "For you" (mockup agreed with Peter
+// 2026-12-11, https://claude.ai/artifact/GyTMmWeH5D73FZFTLW19px).
+const forYou = (i: ActionPlanItem) => i.kind === 'tool' ? !!i.parent_only : i.kind === 'accommodation' || i.kind === 'parent_instruction'
+const KIND_ORDER: ActionPlanItem['kind'][] = ['exposure', 'accommodation', 'tool', 'parent_instruction', 'reward']
+const GROUPS: { has: (i: ActionPlanItem) => boolean; title: (child: string) => string }[] = [
+  { has: i => i.kind === 'exposure' || (i.kind === 'tool' && !forYou(i)), title: c => `For ${c}` },
+  { has: forYou, title: () => 'For you' },
+  { has: i => i.kind === 'reward', title: () => 'Rewards' },
 ]
 
 const small = { ...teen.type.body, fontSize: 13.5, color: teen.color.inkSoft, marginTop: 3 }
@@ -75,20 +80,24 @@ export default function ParentActionPlanCard({ childName }: { childName: string 
         {new Date(plan.ends_on + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
       </div>
       {GROUPS.map(g => {
-        const items = plan.items.filter(i => g.kinds.includes(i.kind))
+        // In the editor's order: accommodations, then tools, then how to support (Peter's mockup).
+        const items = plan.items.filter(g.has).sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
         if (items.length === 0) return null
         return (
           <div key={g.title(childName)} style={{ marginTop: 14 }}>
             <div style={{ fontFamily: teen.font.sans, fontSize: 14, fontWeight: 800, color: teen.color.ink }}>{g.title(childName)}</div>
             <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
               {items.map(i => (
-                <li key={i.id} style={{ padding: '10px 0', borderTop: `1px solid ${teen.color.lineCard}` }}>
-                  <div style={{ fontFamily: teen.font.sans, fontSize: 14.5, fontWeight: 600, color: teen.color.ink, lineHeight: 1.4 }}>{i.label}</div>
-                  {i.reward_for && <div style={small}>For: {i.reward_for}</div>}
-                  {(i.example_how_used || (!i.tool_name && i.tool_summary)) && <div style={small}>{i.example_how_used || i.tool_summary}</div>}
-                  {i.note && <div style={small}>{i.note}</div>}
-                  {i.kind === 'accommodation' && <HowItWent item={i} />}
-                  {i.kind === 'reward' && <RewardAnswer item={i} />}
+                <li key={i.id} style={{ padding: '10px 0', borderTop: `1px solid ${teen.color.lineCard}`, display: 'flex', alignItems: 'center', gap: 12 }}>
+                  {i.kind === 'tool' && <ToolIcon icon={i.tool_icon} tone={toneOf(i)} size={36} glyph={20} radius={10} />}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontFamily: teen.font.sans, fontSize: 14.5, fontWeight: 600, color: teen.color.ink, lineHeight: 1.4 }}>{i.label}</div>
+                    {i.reward_for && <div style={small}>For: {i.reward_for}</div>}
+                    {(i.example_how_used || (!i.tool_name && i.tool_summary)) && <div style={small}>{i.example_how_used || i.tool_summary}</div>}
+                    {i.note && <div style={small}>{i.note}</div>}
+                    {i.kind === 'accommodation' && <HowItWent item={i} />}
+                    {i.kind === 'reward' && <RewardAnswer item={i} />}
+                  </div>
                 </li>
               ))}
             </ul>

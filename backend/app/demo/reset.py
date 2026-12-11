@@ -40,9 +40,10 @@ from app.models.patient import (
     PractitionerProfile,
 )
 from app.models.session_note import SessionNote
+from app.models.tool import Tool
 from app.models.treatment import AvoidanceBehavior, TreatmentPlan, TriggerSituation
 from app.models.user import User, UserRole
-from app.services import action_plan_service, patient_deletion, session_analysis_service
+from app.services import action_plan_service, patient_deletion, session_analysis_service, tool_service
 from app.services.insight_service import upsert_insight
 
 DATA_FILE = Path(__file__).with_name("families.yaml")
@@ -168,7 +169,9 @@ async def reset_demo(db: AsyncSession, practice: Organization, *, today: date | 
     today = today or date.today()
     # Nobody signs in as a demo child or parent: one random password, never shown, for them all.
     password_hash = hash_password(secrets.token_urlsafe(32))
-    return [await _build_family(db, practice, clinician, f, today, password_hash) for f in families]
+    # The Library's pages are shared by every practice. Only the missing ones are made.
+    pages = await tool_service.ensure_tool_list(db)
+    return [await _build_family(db, practice, clinician, f, today, password_hash, pages) for f in families]
 
 
 async def _check_emails_free(db: AsyncSession, practice: Organization, families: list[dict]) -> None:
@@ -215,7 +218,8 @@ def _at(day: date, at: time = _EVENING) -> datetime:
 
 
 
-async def _build_family(db, practice, clinician, f: dict, today: date, password_hash: str) -> FamilyLink:
+async def _build_family(db, practice, clinician, f: dict, today: date, password_hash: str,
+                        pages: dict[str, Tool]) -> FamilyLink:
     org_id = practice.id
     now = datetime.now(timezone.utc)
     days_ago = lambda n: today - timedelta(days=n)  # noqa: E731
@@ -455,6 +459,12 @@ async def _build_family(db, practice, clinician, f: dict, today: date, password_
                 e.feared_outcome_occurred = False
                 e.what_learned = d.get("learned")
             db.add(e)
+    for t in ep.get("tools", []):
+        if t["page"] not in pages:
+            raise BadDemoData(f"{f['child']['name']}'s earlier plan: no Library page called {t['page']!r}")
+        db.add(ActionPlanItem(action_plan_id=action_plan.id, kind="tool", position=next(positions),
+                              tool_id=pages[t["page"]].id, text=t.get("text"),
+                              parent_only=t.get("for") == "parent"))
     parent_items = []
     for pw in ep["parent_work"]:
         item = ActionPlanItem(action_plan_id=action_plan.id, kind="accommodation", position=next(positions),

@@ -2,12 +2,23 @@
 
 docs/plans/tools-and-strategies.md
 """
+import pytest_asyncio
+from sqlalchemy import delete
+
 from app.models.tool import Tool, ToolExample, ToolImage
 
 from tests.factories import (
     grant_patient_to, make_float_admin, make_org, make_patient, make_plan, make_practitioner, make_rung, make_situation,
 )
 from tests.test_role_boundary import _parent_of
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def empty_library(db):
+    """The migrations put the tool list in the Library (a7c3e9f1b2d4). Each test here starts from
+    an empty one; the delete is rolled back with the rest of the test."""
+    await db.execute(delete(Tool))
+    await db.flush()
 
 
 async def _family(db):
@@ -250,3 +261,88 @@ async def test_a_child_cannot_tick_a_parent_only_line(api, db):
     item = r.json()["items"][0]
     api.sign_in_as(f["child"].user)
     assert (await api.put(f"/patient/action-plan-items/{item['id']}/tick", json={"done": True})).status_code == 404
+
+
+# ── Icons and the side a line is added on (docs/plans/action-plan-tool-icons.md) ──
+
+async def test_the_admin_picks_an_icon_from_the_list(api, db):
+    api.sign_in_as(await make_float_admin(db))
+    r = await api.post("/admin/tools", json={"name": "Take 5", "icon": "take5"})
+    assert r.status_code == 200, r.text
+    assert r.json()["icon"] == "take5"
+    assert (await api.post("/admin/tools", json={"name": "X", "icon": "rocket"})).status_code == 422
+    page = r.json()
+    assert (await api.put(f"/admin/tools/{page['id']}", json={"name": "Take 5", "icon": None})).json()["icon"] is None
+
+
+async def test_a_both_page_is_for_the_side_it_was_added_on(api, db):
+    f = await _family(db)
+    nickname = await _page(db, "Nickname", audience="both")
+    polite = await _page(db, "Polite ignoring", audience="parent")
+    mottos = await _page(db, "Mottos", audience="child")
+    r = await _save(api, f, [
+        {"kind": "tool", "tool_id": str(nickname.id), "text": "The Worry Monster", "parent_only": False},
+        {"kind": "tool", "tool_id": str(nickname.id), "text": "Name it out loud", "parent_only": True},
+        # A page's own audience wins over the side sent, so a parent's page never reaches the child.
+        {"kind": "tool", "tool_id": str(polite.id), "parent_only": False},
+        {"kind": "tool", "tool_id": str(mottos.id), "parent_only": True},
+    ])
+    assert r.status_code == 201, r.text
+    assert [(i["label"], i["parent_only"]) for i in r.json()["items"]] == [
+        ("The Worry Monster", False), ("Name it out loud", True), ("Polite ignoring", True), ("Mottos", False)]
+    api.sign_in_as(f["child"].user)
+    assert [i["label"] for i in (await api.get("/patient/action-plan")).json()["items"]] == ["The Worry Monster", "Mottos"]
+
+
+async def test_each_line_carries_its_pages_icon_for_everyone(api, db):
+    f = await _family(db)
+    page = await _page(db, "Distress thermometer", audience="both")
+    page.icon = "thermometer"
+    await db.flush()
+    r = await _save(api, f, [{"kind": "tool", "tool_id": str(page.id)}, {"kind": "tool", "text": "Squeeze a ball"}])
+    assert [i["tool_icon"] for i in r.json()["items"]] == ["thermometer", None]
+    assert (await api.get(f"/tools/{page.id}")).json()["icon"] == "thermometer"
+    api.sign_in_as(f["parent"])
+    assert [i["tool_icon"] for i in (await api.get("/parent/action-plan")).json()["items"]] == ["thermometer", None]
+    api.sign_in_as(f["child"].user)
+    assert [i["tool_icon"] for i in (await api.get("/patient/action-plan")).json()["items"]] == ["thermometer", None]
+
+
+async def test_the_tool_list_is_made_once_and_keeps_what_is_there(db):
+    from sqlalchemy import select
+    from app.services.tool_service import TOOL_LIST, ensure_tool_list
+    mine = await _page(db, "Mottos", audience="child")
+    pages = await ensure_tool_list(db)
+    assert list(pages) == [n for n, *_ in TOOL_LIST]
+    assert pages["Mottos"].id == mine.id and mine.icon == "mottos" and mine.summary == "Mottos summary"
+    assert pages["Team tag"].audience == "parent" and pages["Team tag"].is_published
+    await ensure_tool_list(db)
+    assert len((await db.execute(select(Tool))).scalars().all()) == len(TOOL_LIST)
+
+
+def test_every_page_on_the_list_has_an_icon_the_app_knows():
+    from app.models.tool import ICONS
+    from app.services.tool_service import TOOL_LIST
+    assert {icon for *_, icon in TOOL_LIST} <= set(ICONS)
+
+
+async def test_a_kept_line_keeps_its_side_unless_its_page_is_now_for_the_parent(api, db):
+    f = await _family(db)
+    nick = await _page(db, "Nickname", audience="both")
+    team = await _page(db, "Team tag", audience="both")
+    saved = (await _save(api, f, [{"kind": "tool", "tool_id": str(nick.id), "parent_only": True},
+                                  {"kind": "tool", "tool_id": str(team.id), "parent_only": False}])).json()
+    team.audience = "parent"
+    await db.flush()
+    # The editor sends each line back as it was; a client that drops the side does not move it.
+    r = await api.put(f"/action-plans/{saved['id']}", json={"items": [
+        {"id": i["id"], "kind": "tool", "tool_id": i["tool_id"], "note": "Before dinner"} for i in saved["items"]]})
+    assert r.status_code == 200, r.text
+    assert [i["parent_only"] for i in r.json()["items"]] == [True, True]
+
+
+async def test_saving_a_page_without_an_icon_field_keeps_its_icon(api, db):
+    api.sign_in_as(await make_float_admin(db))
+    page = (await api.post("/admin/tools", json={"name": "Take 5", "icon": "take5"})).json()
+    r = await api.put(f"/admin/tools/{page['id']}", json={"name": "Take 5", "summary": "Five breaths"})
+    assert r.json()["icon"] == "take5"

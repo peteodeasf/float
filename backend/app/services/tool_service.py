@@ -19,6 +19,35 @@ FOR_PARENT = ("parent", "both")
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")
 IMAGE_MAX_BYTES = 2 * 1024 * 1024
 
+# The list Peter set on 2026-12-11: (name, kind, audience, icon). docs/plans/action-plan-tool-icons.md
+# Migration a7c3e9f1b2d4 holds a frozen copy.
+TOOL_LIST = [
+    ("Mottos", "strategy", "child", "mottos"),
+    ("Nickname", "strategy", "both", "nickname"),
+    ("Distress thermometer", "tool", "both", "thermometer"),
+    ("Take 5", "strategy", "both", "take5"),
+    ("Team tag", "strategy", "parent", "team"),
+    ("Polite ignoring", "strategy", "parent", "ignoring"),
+    ("Rewards", "strategy", "parent", "rewards"),
+]
+
+
+async def ensure_tool_list(db: AsyncSession) -> dict[str, Tool]:
+    """Each page on TOOL_LIST, by name, made if missing (published, empty) and given its icon if it
+    has none. Pages Peter has written are otherwise left as they are."""
+    have = {t.name.lower(): t for t in (await db.execute(select(Tool))).scalars()}
+    out = {}
+    for order, (name, kind, audience, icon) in enumerate(TOOL_LIST):
+        t = have.get(name.lower())
+        if t is None:
+            t = Tool(name=name, kind=kind, audience=audience, icon=icon, display_order=order, is_published=True)
+            db.add(t)
+        elif t.icon is None:
+            t.icon = icon
+        out[name] = t
+    await db.flush()
+    return out
+
 
 def not_found(what: str = "Page") -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"{what} not found")
@@ -43,6 +72,7 @@ def tool_out(t: Tool, examples: list[ToolExample], *, admin: bool = False) -> di
         "kind": t.kind,
         "audience": t.audience,
         "summary": t.summary,
+        "icon": t.icon,
         "blocks": t.blocks or [],
         "examples": [{"id": str(e.id), "name": e.name, "how_used": e.how_used} for e in examples],
     }
